@@ -48,11 +48,18 @@ class MechanicViewModel : ViewModel() {
                     jobsResp.body()?.jobs ?: emptyList()
                 } else emptyList()
 
+                val apiError = when {
+                    !dashboardResp.isSuccessful -> "Dashboard error (${dashboardResp.code()})"
+                    !jobsResp.isSuccessful -> "Jobs error (${jobsResp.code()})"
+                    else -> null
+                }
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         stats = stats,
-                        jobs = jobs
+                        jobs = jobs,
+                        errorMessage = apiError
                     )
                 }
             } catch (e: Exception) {

@@ -1,7 +1,14 @@
 package com.scet.garagex_application.data.remote
 
 import android.content.Context
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
+import com.google.gson.JsonDeserializer
 import com.scet.garagex_application.data.local.TokenManager
+import com.scet.garagex_application.data.remote.dto.AppointmentDto
+import com.scet.garagex_application.data.remote.dto.ServiceDto
+import com.scet.garagex_application.data.remote.dto.UserDto
+import com.scet.garagex_application.data.remote.dto.VehicleDto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -35,6 +42,42 @@ object RetrofitClient {
         getApiService(appCtx)
     }
 
+    private val resilientGson: Gson by lazy {
+        val plainGson = Gson()
+        GsonBuilder()
+            .registerTypeAdapter(UserDto::class.java, JsonDeserializer { json, _, _ ->
+                if (json.isJsonObject) plainGson.fromJson(json, UserDto::class.java)
+                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
+                    val id = json.asString
+                    UserDto(id = id, mongoId = id, name = "", email = "", phone = "", role = "USER", address = null, profileImage = null)
+                } else null
+            })
+            .registerTypeAdapter(VehicleDto::class.java, JsonDeserializer { json, _, _ ->
+                if (json.isJsonObject) plainGson.fromJson(json, VehicleDto::class.java)
+                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
+                    VehicleDto(id = json.asString, vehicleNumber = "", brand = "", model = "", fuelType = "", manufacturingYear = null, kilometers = null, createdAt = null)
+                } else null
+            })
+            .registerTypeAdapter(ServiceDto::class.java, JsonDeserializer { json, _, _ ->
+                if (json.isJsonObject) plainGson.fromJson(json, ServiceDto::class.java)
+                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
+                    ServiceDto(id = json.asString, name = "", description = null, price = 0.0, duration = null, category = null)
+                } else null
+            })
+            .registerTypeAdapter(AppointmentDto::class.java, JsonDeserializer { json, _, _ ->
+                if (json.isJsonObject) plainGson.fromJson(json, AppointmentDto::class.java)
+                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
+                    AppointmentDto(
+                        id = json.asString, appointmentDate = null, status = null,
+                        problemDescription = null, estimatedCost = null, finalCost = null,
+                        mechanicNotes = null, customer = null, vehicle = null,
+                        service = null, mechanic = null, createdAt = null
+                    )
+                } else null
+            })
+            .create()
+    }
+
     /**
      * Globally accessible property for screens and viewmodels
      */
@@ -45,7 +88,7 @@ object RetrofitClient {
                 val retrofit = Retrofit.Builder()
                     .baseUrl(TokenManager.DEFAULT_BASE_URL)
                     .client(client)
-                    .addConverterFactory(GsonConverterFactory.create())
+                    .addConverterFactory(GsonConverterFactory.create(resilientGson))
                     .build()
                 val instance = retrofit.create(GarejXApiService::class.java)
                 apiServiceInstance = instance
@@ -65,7 +108,7 @@ object RetrofitClient {
                 // Default base URL fallback
                 .baseUrl(TokenManager.DEFAULT_BASE_URL)
                 .client(client)
-                .addConverterFactory(GsonConverterFactory.create())
+                .addConverterFactory(GsonConverterFactory.create(resilientGson))
                 .build()
 
             val instance = retrofit.create(GarejXApiService::class.java)

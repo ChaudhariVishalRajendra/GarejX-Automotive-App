@@ -221,6 +221,7 @@ async function cancelAppointment(req, res) {
 
   appointment.status = "CANCELLED";
   await appointment.save();
+  await appointment.populate(populate);
   res.json({ success: true, message: "Appointment cancelled", appointment });
 }
 

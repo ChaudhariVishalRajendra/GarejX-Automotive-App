@@ -11,6 +11,7 @@ async function getMyJobs(req, res) {
     .populate("customer", "name email phone")
     .populate("vehicle")
     .populate("service")
+    .populate("mechanic", "name email phone")
     .sort({ appointmentDate: -1 });
 
   res.json({ success: true, count: jobs.length, jobs });

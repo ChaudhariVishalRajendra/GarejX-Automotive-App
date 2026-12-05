@@ -126,6 +126,7 @@ async function updatePayment(req, res) {
   if (paymentStatus) bill.paymentStatus = paymentStatus;
   if (paymentMethod) bill.paymentMethod = paymentMethod;
   await bill.save();
+  await bill.populate("customer", "name email phone");
 
   res.json({ success: true, message: "Payment updated", bill });
 }
