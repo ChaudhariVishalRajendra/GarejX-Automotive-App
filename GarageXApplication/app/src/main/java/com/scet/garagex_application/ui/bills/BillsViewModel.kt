@@ -100,11 +100,15 @@ class BillsViewModel : ViewModel() {
                 val api = RetrofitClient.getApiService(context)
                 val response = api.updatePayment(billId, UpdatePaymentRequest(paymentStatus = "PAID", paymentMethod = "UPI"))
                 if (response.isSuccessful) {
-                    _uiState.update { it.copy(paymentSuccess = true) }
+                    _uiState.update { it.copy(paymentSuccess = true, errorMessage = null) }
                     loadBillDetail(context, billId)
                     loadBills(context)
+                } else {
+                    _uiState.update { it.copy(errorMessage = "Unable to confirm payment (${response.code()})") }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = e.localizedMessage ?: "Network error while updating payment") }
+            }
         }
     }
 }

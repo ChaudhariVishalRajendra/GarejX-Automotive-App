@@ -44,7 +44,9 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
+import com.scet.garagex_application.ui.utils.FormValidators
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -259,7 +261,12 @@ fun BookingWizardScreen(
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = System.currentTimeMillis() + 86400000L // default tomorrow
+            initialSelectedDateMillis = System.currentTimeMillis() + 86400000L, // default tomorrow
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return FormValidators.isTodayOrFuturePickerDate(utcTimeMillis)
+                }
+            }
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },

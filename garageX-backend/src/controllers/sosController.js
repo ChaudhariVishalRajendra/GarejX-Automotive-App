@@ -1,20 +1,43 @@
 const SOSRequest = require("../models/SOSRequest");
+const { isValidIndianPhone, toFiniteNumber } = require("../utils/validators");
+
+const ISSUE_TYPES = ["TOWING", "FLAT_TYRE", "BATTERY_JUMPSTART", "EMERGENCY_FUEL", "OTHER"];
 
 exports.createSOS = async (req, res) => {
   try {
     const { phone, latitude, longitude, locationName, issueType, notes } = req.body;
-    if (!phone || latitude === undefined || longitude === undefined) {
-      return res.status(400).json({ success: false, message: "Phone and coordinates are required" });
+
+    if (!isValidIndianPhone(phone)) {
+      return res.status(400).json({ success: false, message: "Valid 10-digit Indian emergency phone number is required" });
+    }
+
+    const lat = toFiniteNumber(latitude);
+    const lng = toFiniteNumber(longitude);
+    if (Number.isNaN(lat) || lat < -90 || lat > 90) {
+      return res.status(400).json({ success: false, message: "Latitude must be between -90 and 90" });
+    }
+    if (Number.isNaN(lng) || lng < -180 || lng > 180) {
+      return res.status(400).json({ success: false, message: "Longitude must be between -180 and 180" });
+    }
+
+    const resolvedIssueType = issueType || "TOWING";
+    if (!ISSUE_TYPES.includes(resolvedIssueType)) {
+      return res.status(400).json({ success: false, message: "Invalid SOS issueType" });
+    }
+
+    const cleanNotes = typeof notes === "string" ? notes.trim() : "";
+    if (cleanNotes.length > 500) {
+      return res.status(400).json({ success: false, message: "Notes cannot exceed 500 characters" });
     }
 
     const sos = await SOSRequest.create({
       user: req.user.id,
-      phone,
-      latitude,
-      longitude,
-      locationName: locationName || "Current Roadside Location",
-      issueType: issueType || "TOWING",
-      notes: notes || ""
+      phone: phone.trim(),
+      latitude: lat,
+      longitude: lng,
+      locationName: typeof locationName === "string" && locationName.trim() ? locationName.trim().slice(0, 200) : "Current Roadside Location",
+      issueType: resolvedIssueType,
+      notes: cleanNotes
     });
 
     res.status(201).json({
@@ -23,7 +46,7 @@ exports.createSOS = async (req, res) => {
       sos
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    res.status(400).json({ success: false, message: err.message });
   }
 };
 

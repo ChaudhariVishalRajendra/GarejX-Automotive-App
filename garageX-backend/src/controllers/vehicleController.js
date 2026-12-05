@@ -1,28 +1,60 @@
 const mongoose = require("mongoose");
 const Vehicle = require("../models/Vehicle");
+const Appointment = require("../models/Appointment");
+const {
+  isNonEmptyString,
+  isValidVehicleNumber,
+  isValidManufacturingYear,
+  toFiniteNumber
+} = require("../utils/validators");
+
+const FUEL_TYPES = ["PETROL", "DIESEL", "CNG", "ELECTRIC", "HYBRID"];
+const TRANSMISSIONS = ["MANUAL", "AUTOMATIC"];
 
 async function createVehicle(req, res) {
   try {
-    const { vehicleNumber, brand, model, fuelType, manufacturingYear, kilometers } = req.body;
+    const { vehicleNumber, brand, model, fuelType, transmission, carImageUrl, manufacturingYear, kilometers } = req.body;
 
-    if (!vehicleNumber || !brand || !model || !fuelType) {
-      return res.status(400).json({ success: false, message: "vehicleNumber, brand, model and fuelType are required" });
+    if (!isValidVehicleNumber(vehicleNumber)) {
+      return res.status(400).json({ success: false, message: "Enter a valid Indian registration number (e.g. MH12AB1234)" });
+    }
+    if (!isNonEmptyString(brand, 2, 60) || !isNonEmptyString(model, 1, 60)) {
+      return res.status(400).json({ success: false, message: "Valid brand and model are required" });
+    }
+    if (!FUEL_TYPES.includes(fuelType)) {
+      return res.status(400).json({ success: false, message: "Invalid fuelType" });
+    }
+    if (transmission !== undefined && !TRANSMISSIONS.includes(transmission)) {
+      return res.status(400).json({ success: false, message: "Invalid transmission type" });
+    }
+    if (manufacturingYear !== undefined && manufacturingYear !== null && !isValidManufacturingYear(manufacturingYear)) {
+      return res.status(400).json({ success: false, message: `Manufacturing year must be between 1980 and ${new Date().getFullYear() + 1}` });
+    }
+
+    let parsedKm = 0;
+    if (kilometers !== undefined && kilometers !== null && kilometers !== "") {
+      parsedKm = toFiniteNumber(kilometers);
+      if (Number.isNaN(parsedKm) || parsedKm < 0 || parsedKm > 2000000) {
+        return res.status(400).json({ success: false, message: "Odometer kilometers must be between 0 and 2,000,000" });
+      }
     }
 
     const vehicle = await Vehicle.create({
       user: req.user._id,
-      vehicleNumber,
-      brand,
-      model,
+      vehicleNumber: vehicleNumber.trim().toUpperCase(),
+      brand: brand.trim(),
+      model: model.trim(),
       fuelType,
-      manufacturingYear,
-      kilometers
+      transmission: transmission || "MANUAL",
+      carImageUrl: typeof carImageUrl === "string" ? carImageUrl.trim() : "",
+      manufacturingYear: manufacturingYear !== undefined && manufacturingYear !== null ? Number(manufacturingYear) : undefined,
+      kilometers: parsedKm
     });
 
     res.status(201).json({ success: true, message: "Vehicle created", vehicle });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ success: false, message: "Vehicle number already exists" });
-    res.status(500).json({ success: false, message: error.message });
+    res.status(400).json({ success: false, message: error.message });
   }
 }
 
@@ -46,22 +78,58 @@ async function getVehicle(req, res) {
 }
 
 async function updateVehicle(req, res) {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid vehicle ID" });
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid vehicle ID" });
 
-  const vehicle = await Vehicle.findById(req.params.id);
-  if (!vehicle) return res.status(404).json({ success: false, message: "Vehicle not found" });
+    const vehicle = await Vehicle.findById(req.params.id);
+    if (!vehicle) return res.status(404).json({ success: false, message: "Vehicle not found" });
 
-  if (req.user.role !== "ADMIN" && vehicle.user.toString() !== req.user._id.toString()) {
-    return res.status(403).json({ success: false, message: "Access denied" });
+    if (req.user.role !== "ADMIN" && vehicle.user.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+
+    if (req.body.vehicleNumber !== undefined) {
+      if (!isValidVehicleNumber(req.body.vehicleNumber)) {
+        return res.status(400).json({ success: false, message: "Enter a valid Indian registration number (e.g. MH12AB1234)" });
+      }
+      vehicle.vehicleNumber = req.body.vehicleNumber.trim().toUpperCase();
+    }
+    if (req.body.brand !== undefined) {
+      if (!isNonEmptyString(req.body.brand, 2, 60)) return res.status(400).json({ success: false, message: "Invalid brand name" });
+      vehicle.brand = req.body.brand.trim();
+    }
+    if (req.body.model !== undefined) {
+      if (!isNonEmptyString(req.body.model, 1, 60)) return res.status(400).json({ success: false, message: "Invalid model name" });
+      vehicle.model = req.body.model.trim();
+    }
+    if (req.body.fuelType !== undefined) {
+      if (!FUEL_TYPES.includes(req.body.fuelType)) return res.status(400).json({ success: false, message: "Invalid fuelType" });
+      vehicle.fuelType = req.body.fuelType;
+    }
+    if (req.body.transmission !== undefined) {
+      if (!TRANSMISSIONS.includes(req.body.transmission)) return res.status(400).json({ success: false, message: "Invalid transmission" });
+      vehicle.transmission = req.body.transmission;
+    }
+    if (req.body.manufacturingYear !== undefined) {
+      if (!isValidManufacturingYear(req.body.manufacturingYear)) {
+        return res.status(400).json({ success: false, message: "Invalid manufacturing year" });
+      }
+      vehicle.manufacturingYear = Number(req.body.manufacturingYear);
+    }
+    if (req.body.kilometers !== undefined) {
+      const parsedKm = toFiniteNumber(req.body.kilometers);
+      if (Number.isNaN(parsedKm) || parsedKm < 0 || parsedKm > 2000000) {
+        return res.status(400).json({ success: false, message: "Odometer kilometers must be between 0 and 2,000,000" });
+      }
+      vehicle.kilometers = parsedKm;
+    }
+
+    await vehicle.save();
+    res.json({ success: true, message: "Vehicle updated", vehicle });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, message: "Vehicle number already exists" });
+    res.status(400).json({ success: false, message: error.message });
   }
-
-  const fields = ["vehicleNumber", "brand", "model", "fuelType", "manufacturingYear", "kilometers"];
-  fields.forEach((field) => {
-    if (req.body[field] !== undefined) vehicle[field] = req.body[field];
-  });
-
-  await vehicle.save();
-  res.json({ success: true, message: "Vehicle updated", vehicle });
 }
 
 async function deleteVehicle(req, res) {
@@ -72,6 +140,14 @@ async function deleteVehicle(req, res) {
 
   if (req.user.role !== "ADMIN" && vehicle.user.toString() !== req.user._id.toString()) {
     return res.status(403).json({ success: false, message: "Access denied" });
+  }
+
+  const activeAppt = await Appointment.findOne({
+    vehicle: vehicle._id,
+    status: { $in: ["PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS"] }
+  });
+  if (activeAppt) {
+    return res.status(409).json({ success: false, message: "Cannot delete a vehicle with active appointments" });
   }
 
   await vehicle.deleteOne();

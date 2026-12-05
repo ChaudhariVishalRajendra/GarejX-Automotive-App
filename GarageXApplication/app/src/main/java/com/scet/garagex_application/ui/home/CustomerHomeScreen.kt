@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import com.scet.garagex_application.ui.theme.TextPrimary
+import com.scet.garagex_application.ui.utils.FormValidators
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -442,6 +443,7 @@ fun CustomerHomeScreen(
 
     // In-App Server IP Switcher Dialog (Universal APK Support)
     if (showServerSettingsDialog) {
+        var urlError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showServerSettingsDialog = false },
             title = { Text("Server Backend IP Settings") },
@@ -455,9 +457,11 @@ fun CustomerHomeScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = tempServerUrl,
-                        onValueChange = { tempServerUrl = it },
+                        onValueChange = { tempServerUrl = it; urlError = null },
                         label = { Text("Backend URL") },
                         placeholder = { Text("https://garejx-automotive-app.onrender.com/api/") },
+                        isError = urlError != null,
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
@@ -468,6 +472,10 @@ fun CustomerHomeScreen(
                             cursorColor = DeepBurgundy
                         )
                     )
+                    if (urlError != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(text = urlError ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Emulator default: http://10.0.2.2:5000/api/",
@@ -479,8 +487,14 @@ fun CustomerHomeScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val cleaned = tempServerUrl.trim()
+                        if (!FormValidators.isValidServerUrl(cleaned)) {
+                            urlError = "Enter a valid URL starting with http:// or https://"
+                            return@Button
+                        }
+                        val normalizedUrl = if (cleaned.endsWith("/")) cleaned else "$cleaned/"
                         scope.launch {
-                            tokenManager.saveServerUrl(tempServerUrl.trim())
+                            tokenManager.saveServerUrl(normalizedUrl)
                             showServerSettingsDialog = false
                             Toast.makeText(context, "Server URL updated!", Toast.LENGTH_SHORT).show()
                         }

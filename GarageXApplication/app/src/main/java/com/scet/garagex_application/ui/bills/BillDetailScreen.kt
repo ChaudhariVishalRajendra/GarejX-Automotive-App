@@ -292,8 +292,11 @@ fun BillDetailScreen(
                     item {
                         Button(
                             onClick = {
-                                // Launch UPI Payment Intent (PhonePe, Google Pay, Paytm)
                                 val amount = bill.grandTotal ?: 0.0
+                                if (amount <= 0.0) {
+                                    Toast.makeText(context, "Invalid bill amount for UPI payment.", Toast.LENGTH_SHORT).show()
+                                    return@Button
+                                }
                                 val upiUri = Uri.parse("upi://pay?pa=garejx@upi&pn=GarejX%20Workshop&mc=0000&tid=${bill.getEffectiveId()}&tr=${bill.getEffectiveId()}&tn=GarejX%20Bill%20Payment&am=$amount&cu=INR")
                                 val upiIntent = Intent(Intent.ACTION_VIEW, upiUri)
                                 val chooser = Intent.createChooser(upiIntent, "Pay with UPI App")

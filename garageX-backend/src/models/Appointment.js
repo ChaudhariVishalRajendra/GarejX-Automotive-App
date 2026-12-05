@@ -7,13 +7,13 @@ const appointmentSchema = new mongoose.Schema(
     service: { type: mongoose.Schema.Types.ObjectId, ref: "Service", required: true },
     mechanic: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     appointmentDate: { type: Date, required: true },
-    problemDescription: { type: String, default: "" },
+    problemDescription: { type: String, default: "", trim: true, maxlength: 500 },
     status: {
       type: String,
       enum: ["PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"],
       default: "PENDING"
     },
-    mechanicNotes: { type: String, default: "" },
+    mechanicNotes: { type: String, default: "", trim: true, maxlength: 1000 },
     estimatedCost: { type: Number, default: 0, min: 0 },
     finalCost: { type: Number, default: 0, min: 0 }
   },

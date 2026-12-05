@@ -26,6 +26,7 @@ import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.RegisterRequest
 import com.scet.garagex_application.ui.theme.*
+import com.scet.garagex_application.ui.utils.FormValidators
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,7 @@ data class RegisterUiState(
     val email: String = "",
     val phone: String = "",
     val password: String = "",
+    val confirmPassword: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -51,17 +53,37 @@ class RegisterViewModel(application: Application) : AndroidViewModel(application
 
     fun onNameChange(v: String) { _uiState.value = _uiState.value.copy(name = v, errorMessage = null) }
     fun onEmailChange(v: String) { _uiState.value = _uiState.value.copy(email = v, errorMessage = null) }
-    fun onPhoneChange(v: String) { _uiState.value = _uiState.value.copy(phone = v, errorMessage = null) }
+    fun onPhoneChange(v: String) {
+        val filtered = v.filter { it.isDigit() || it == '+' }.take(13)
+        _uiState.value = _uiState.value.copy(phone = filtered, errorMessage = null)
+    }
     fun onPasswordChange(v: String) { _uiState.value = _uiState.value.copy(password = v, errorMessage = null) }
+    fun onConfirmPasswordChange(v: String) { _uiState.value = _uiState.value.copy(confirmPassword = v, errorMessage = null) }
 
     fun register(onSuccess: () -> Unit) {
         val s = _uiState.value
-        if (s.name.trim().isEmpty() || s.email.trim().isEmpty() || s.phone.trim().isEmpty() || s.password.isEmpty()) {
-            _uiState.value = s.copy(errorMessage = "Please fill in all fields")
+        val cleanName = s.name.trim()
+        val cleanEmail = s.email.trim()
+        val cleanPhone = s.phone.trim()
+
+        if (cleanName.length < 2) {
+            _uiState.value = s.copy(errorMessage = "Please enter your full name (at least 2 characters)")
             return
         }
-        if (s.password.length < 6) {
-            _uiState.value = s.copy(errorMessage = "Password must be at least 6 characters")
+        if (!FormValidators.isValidEmail(cleanEmail)) {
+            _uiState.value = s.copy(errorMessage = "Please enter a valid email address")
+            return
+        }
+        if (!FormValidators.isValidIndianPhone(cleanPhone)) {
+            _uiState.value = s.copy(errorMessage = "Please enter a valid 10-digit Indian mobile number")
+            return
+        }
+        if (s.password.isBlank() || s.password.trim().length < 6) {
+            _uiState.value = s.copy(errorMessage = "Password must be at least 6 non-whitespace characters")
+            return
+        }
+        if (s.password != s.confirmPassword) {
+            _uiState.value = s.copy(errorMessage = "Password and Confirm Password do not match")
             return
         }
 
@@ -69,9 +91,9 @@ class RegisterViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val req = RegisterRequest(
-                    name = s.name.trim(),
-                    email = s.email.trim(),
-                    phone = s.phone.trim(),
+                    name = cleanName,
+                    email = cleanEmail,
+                    phone = cleanPhone,
                     password = s.password
                 )
                 val res = apiService.register(req)
@@ -80,7 +102,7 @@ class RegisterViewModel(application: Application) : AndroidViewModel(application
                     tokenManager.saveAuthSession(
                         token = body.token!!,
                         role = body.user?.role ?: "USER",
-                        name = body.user?.name ?: s.name
+                        name = body.user?.name ?: cleanName
                     )
                     _uiState.value = _uiState.value.copy(isLoading = false)
                     onSuccess()
@@ -242,6 +264,29 @@ fun RegisterScreen(
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Password (min 6 chars)") },
                             leadingIcon = { Icon(Icons.Default.Lock, "Password", tint = DeepBurgundyPrimary) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                focusedBorderColor = DeepBurgundyPrimary,
+                                focusedLabelColor = DeepBurgundyPrimary,
+                                focusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                                cursorColor = DeepBurgundyPrimary
+                            )
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = uiState.confirmPassword,
+                            onValueChange = { viewModel.onConfirmPasswordChange(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Confirm Password") },
+                            leadingIcon = { Icon(Icons.Default.Lock, "Confirm Password", tint = DeepBurgundyPrimary) },
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrect = false),
                             singleLine = true,

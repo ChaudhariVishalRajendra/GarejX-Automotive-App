@@ -29,7 +29,9 @@ import com.scet.garagex_application.data.remote.dto.CreateVehicleRequest
 import com.scet.garagex_application.data.remote.dto.UpdateActiveVehicleRequest
 import com.scet.garagex_application.data.remote.dto.VehicleModelDto
 import com.scet.garagex_application.ui.theme.*
+import com.scet.garagex_application.ui.utils.FormValidators
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Screenshot 3: "Select your vehicle" Specs Screen
@@ -158,28 +160,35 @@ fun VehicleSpecsScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FuelOptionCard(
                     title = "Petrol",
-                    iconColor = Color(0xFFD32F2F), // Red fuel canister
+                    iconColor = Color(0xFFD32F2F),
                     isSelected = selectedFuelType == "PETROL",
                     modifier = Modifier.weight(1f),
                     onClick = { selectedFuelType = "PETROL" }
                 )
                 FuelOptionCard(
                     title = "Diesel",
-                    iconColor = Color(0xFF1976D2), // Blue nozzle
+                    iconColor = Color(0xFF1976D2),
                     isSelected = selectedFuelType == "DIESEL",
                     modifier = Modifier.weight(1f),
                     onClick = { selectedFuelType = "DIESEL" }
                 )
                 FuelOptionCard(
                     title = "CNG",
-                    iconColor = Color(0xFF2E7D32), // Green diamond
+                    iconColor = Color(0xFF2E7D32),
                     isSelected = selectedFuelType == "CNG",
                     modifier = Modifier.weight(1f),
                     onClick = { selectedFuelType = "CNG" }
+                )
+                FuelOptionCard(
+                    title = "EV",
+                    iconColor = Color(0xFF00897B),
+                    isSelected = selectedFuelType == "ELECTRIC",
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedFuelType = "ELECTRIC" }
                 )
             }
 
@@ -195,9 +204,13 @@ fun VehicleSpecsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = vehicleNumber,
-                onValueChange = { vehicleNumber = it.uppercase() },
+                onValueChange = {
+                    vehicleNumber = it.uppercase().take(15)
+                    errorMessage = null
+                },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("e.g. MH12AB1234", color = TextSecondary) },
+                isError = errorMessage != null,
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
@@ -225,8 +238,9 @@ fun VehicleSpecsScreen(
             // Submit Button
             Button(
                 onClick = {
-                    if (vehicleNumber.isBlank()) {
-                        errorMessage = "Please enter vehicle registration number."
+                    val cleanPlate = vehicleNumber.trim().uppercase()
+                    if (!FormValidators.isValidIndianPlate(cleanPlate)) {
+                        errorMessage = "Enter a valid Indian license plate (e.g. MH12AB1234)."
                         return@Button
                     }
                     coroutineScope.launch {
@@ -234,7 +248,7 @@ fun VehicleSpecsScreen(
                             isSubmitting = true
                             errorMessage = null
                             val req = CreateVehicleRequest(
-                                vehicleNumber = vehicleNumber.trim().uppercase(),
+                                vehicleNumber = cleanPlate,
                                 brand = brand.name,
                                 model = model.name,
                                 fuelType = selectedFuelType,
@@ -253,7 +267,14 @@ fun VehicleSpecsScreen(
                                 }
                                 onVehicleSaved()
                             } else {
-                                errorMessage = res.body()?.message ?: "Failed to save vehicle"
+                                val errMsg = try {
+                                    val bodyStr = res.errorBody()?.string()
+                                    if (!bodyStr.isNullOrEmpty()) JSONObject(bodyStr).optString("message", "Failed to save vehicle")
+                                    else res.body()?.message ?: "Failed to save vehicle"
+                                } catch (_: Exception) {
+                                    "Failed to save vehicle"
+                                }
+                                errorMessage = errMsg
                             }
                         } catch (e: Exception) {
                             errorMessage = e.localizedMessage ?: "Network error occurred"

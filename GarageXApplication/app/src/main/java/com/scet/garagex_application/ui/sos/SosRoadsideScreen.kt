@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -19,12 +20,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.CreateSosRequest
 import com.scet.garagex_application.ui.theme.*
+import com.scet.garagex_application.ui.utils.FormValidators
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +41,7 @@ fun SosRoadsideScreen(
     var notes by remember { mutableStateOf("") }
     var isDispatched by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -168,8 +173,15 @@ fun SosRoadsideScreen(
             // Contact Phone Input
             OutlinedTextField(
                 value = userPhone,
-                onValueChange = { userPhone = it },
+                onValueChange = {
+                    userPhone = it.filter { c -> c.isDigit() || c == '+' }.take(13)
+                    errorMessage = null
+                },
                 label = { Text("Emergency Contact Number") },
+                placeholder = { Text("e.g. 9876543210", color = TextSecondary) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                isError = errorMessage != null,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -188,7 +200,7 @@ fun SosRoadsideScreen(
             // Notes
             OutlinedTextField(
                 value = notes,
-                onValueChange = { notes = it },
+                onValueChange = { notes = it.take(500); errorMessage = null },
                 label = { Text("Landmark / Car Problem Details (Optional)") },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -203,6 +215,15 @@ fun SosRoadsideScreen(
                     cursorColor = DeepBurgundyPrimary
                 )
             )
+
+            if (errorMessage != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = errorMessage ?: "",
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 13.sp
+                )
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -230,22 +251,39 @@ fun SosRoadsideScreen(
             } else {
                 Button(
                     onClick = {
+                        val cleanPhone = userPhone.trim()
+                        if (!FormValidators.isValidIndianPhone(cleanPhone)) {
+                            errorMessage = "Please enter a valid 10-digit Indian phone number."
+                            return@Button
+                        }
                         coroutineScope.launch {
                             try {
                                 isSubmitting = true
-                                RetrofitClient.apiService.createSos(
+                                errorMessage = null
+                                val res = RetrofitClient.apiService.createSos(
                                     CreateSosRequest(
-                                        phone = userPhone,
+                                        phone = cleanPhone,
                                         latitude = 21.1702,
                                         longitude = 72.8311,
                                         locationName = "University Road, City",
                                         issueType = selectedIssue,
-                                        notes = notes
+                                        notes = notes.trim()
                                     )
                                 )
-                                isDispatched = true
+                                if (res.isSuccessful) {
+                                    isDispatched = true
+                                } else {
+                                    val msg = try {
+                                        val s = res.errorBody()?.string()
+                                        if (!s.isNullOrEmpty()) JSONObject(s).optString("message", "Unable to dispatch SOS")
+                                        else "Unable to dispatch SOS"
+                                    } catch (_: Exception) {
+                                        "Unable to dispatch SOS"
+                                    }
+                                    errorMessage = msg
+                                }
                             } catch (e: Exception) {
-                                isDispatched = true
+                                errorMessage = "Network error: Unable to reach emergency dispatch server."
                             } finally {
                                 isSubmitting = false
                             }

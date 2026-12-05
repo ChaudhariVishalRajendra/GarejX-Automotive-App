@@ -7,6 +7,8 @@ import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.CreateAppointmentRequest
 import com.scet.garagex_application.data.remote.dto.ServiceDto
 import com.scet.garagex_application.data.remote.dto.VehicleDto
+import com.scet.garagex_application.ui.utils.FormValidators
+import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -120,34 +122,46 @@ class BookingViewModel : ViewModel() {
     }
 
     fun selectVehicle(vehicle: VehicleDto) {
-        _uiState.update { it.copy(selectedVehicle = vehicle) }
+        _uiState.update { it.copy(selectedVehicle = vehicle, errorMessage = null) }
     }
 
     fun selectService(service: ServiceDto) {
-        _uiState.update { it.copy(selectedService = service) }
+        _uiState.update { it.copy(selectedService = service, errorMessage = null) }
     }
 
     fun setAppointmentDate(millis: Long) {
-        _uiState.update { it.copy(appointmentDateMillis = millis) }
+        if (!FormValidators.isTodayOrFuturePickerDate(millis)) {
+            _uiState.update { it.copy(errorMessage = "Please choose today or a future date") }
+            return
+        }
+        _uiState.update { it.copy(appointmentDateMillis = millis, errorMessage = null) }
     }
 
     fun onProblemDescriptionChange(desc: String) {
-        _uiState.update { it.copy(problemDescription = desc) }
+        _uiState.update { it.copy(problemDescription = desc.take(500), errorMessage = null) }
     }
 
     fun nextStep() {
-        val current = _uiState.value.currentStep
-        if (current == 1 && _uiState.value.selectedVehicle == null) {
+        val state = _uiState.value
+        val current = state.currentStep
+        if (current == 1 && state.selectedVehicle == null) {
             _uiState.update { it.copy(errorMessage = "Please select or add a vehicle first") }
             return
         }
-        if (current == 2 && _uiState.value.selectedService == null) {
+        if (current == 2 && state.selectedService == null) {
             _uiState.update { it.copy(errorMessage = "Please select a service package") }
             return
         }
-        if (current == 3 && _uiState.value.appointmentDateMillis == null) {
-            _uiState.update { it.copy(errorMessage = "Please choose an appointment date") }
-            return
+        if (current == 3) {
+            val dateMillis = state.appointmentDateMillis
+            if (dateMillis == null) {
+                _uiState.update { it.copy(errorMessage = "Please choose an appointment date") }
+                return
+            }
+            if (!FormValidators.isTodayOrFuturePickerDate(dateMillis)) {
+                _uiState.update { it.copy(errorMessage = "Appointment date cannot be in the past") }
+                return
+            }
         }
 
         _uiState.update { it.copy(currentStep = (current + 1).coerceAtMost(4), errorMessage = null) }
@@ -166,13 +180,18 @@ class BookingViewModel : ViewModel() {
         val state = _uiState.value
         val vehicleId = state.selectedVehicle?.getEffectiveId()
         val serviceId = state.selectedService?.getEffectiveId()
-        val dateString = state.isoDateString
+        val dateMillis = state.appointmentDateMillis
 
         if (vehicleId.isNullOrBlank() || serviceId.isNullOrBlank()) {
             _uiState.update { it.copy(errorMessage = "Incomplete booking details") }
             return
         }
+        if (dateMillis == null || !FormValidators.isTodayOrFuturePickerDate(dateMillis)) {
+            _uiState.update { it.copy(errorMessage = "Please select a valid appointment date (today or future)") }
+            return
+        }
 
+        val dateString = state.isoDateString
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             try {
@@ -181,7 +200,7 @@ class BookingViewModel : ViewModel() {
                     vehicle = vehicleId,
                     service = serviceId,
                     appointmentDate = dateString,
-                    problemDescription = state.problemDescription.ifBlank { null }
+                    problemDescription = state.problemDescription.trim().ifBlank { null }
                 )
                 val response = api.createAppointment(request)
                 if (response.isSuccessful && response.body() != null) {
@@ -194,10 +213,17 @@ class BookingViewModel : ViewModel() {
                         )
                     }
                 } else {
+                    val serverMsg = try {
+                        val rawErr = response.errorBody()?.string()
+                        if (!rawErr.isNullOrEmpty()) JSONObject(rawErr).optString("message", "Booking failed (${response.code()})")
+                        else "Booking failed: ${response.code()}"
+                    } catch (_: Exception) {
+                        "Booking failed: ${response.code()}"
+                    }
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "Booking failed: ${response.code()}"
+                            errorMessage = serverMsg
                         )
                     }
                 }

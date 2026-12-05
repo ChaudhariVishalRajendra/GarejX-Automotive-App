@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.local.TokenManager
@@ -31,7 +33,9 @@ import com.scet.garagex_application.data.remote.dto.UserDto
 import com.scet.garagex_application.data.remote.dto.WalletResponse
 import com.scet.garagex_application.ui.components.drawVerticalScrollbar
 import com.scet.garagex_application.ui.theme.*
+import com.scet.garagex_application.ui.utils.FormValidators
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Screenshot 5: Dynamic Account Hub & GarejX Money Screen
@@ -1001,6 +1005,8 @@ fun PartnerOnboardingDialog(
     var workshopName by remember { mutableStateOf("") }
     var city by remember { mutableStateOf("") }
     var isSubmitted by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1025,60 +1031,102 @@ fun PartnerOnboardingDialog(
                     )
                     OutlinedTextField(
                         value = fullName,
-                        onValueChange = { fullName = it },
+                        onValueChange = { fullName = it; formError = null },
                         label = { Text("Owner / Mechanic Name") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = fieldColors
                     )
                     OutlinedTextField(
                         value = phone,
-                        onValueChange = { phone = it },
+                        onValueChange = {
+                            phone = it.filter { c -> c.isDigit() || c == '+' }.take(13)
+                            formError = null
+                        },
                         label = { Text("Contact Phone") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = fieldColors
                     )
                     OutlinedTextField(
                         value = workshopName,
-                        onValueChange = { workshopName = it },
+                        onValueChange = { workshopName = it; formError = null },
                         label = { Text("Garage / Workshop Name") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = fieldColors
                     )
                     OutlinedTextField(
                         value = city,
-                        onValueChange = { city = it },
+                        onValueChange = { city = it; formError = null },
                         label = { Text("City / Area") },
+                        singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         colors = fieldColors
                     )
+                    if (formError != null) {
+                        Text(
+                            text = formError ?: "",
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
             if (!isSubmitted) {
                 Button(
+                    enabled = !isSubmitting,
                     onClick = {
-                        if (fullName.isNotBlank() && phone.isNotBlank()) {
-                            coroutineScope.launch {
-                                try {
-                                    RetrofitClient.apiService.applyPartner(
-                                        ApplyPartnerRequest(
-                                            fullName = fullName,
-                                            phone = phone,
-                                            workshopName = workshopName,
-                                            city = city
+                        val cleanName = fullName.trim()
+                        val cleanPhone = phone.trim()
+                        val cleanWorkshop = workshopName.trim()
+                        val cleanCity = city.trim()
+
+                        when {
+                            cleanName.length < 2 -> formError = "Please enter owner/mechanic name (at least 2 chars)."
+                            !FormValidators.isValidIndianPhone(cleanPhone) -> formError = "Enter a valid 10-digit Indian phone number."
+                            cleanWorkshop.length < 2 -> formError = "Please enter garage/workshop name."
+                            cleanCity.length < 2 -> formError = "Please enter city/area."
+                            else -> {
+                                coroutineScope.launch {
+                                    isSubmitting = true
+                                    formError = null
+                                    try {
+                                        val res = RetrofitClient.apiService.applyPartner(
+                                            ApplyPartnerRequest(
+                                                fullName = cleanName,
+                                                phone = cleanPhone,
+                                                workshopName = cleanWorkshop,
+                                                city = cleanCity
+                                            )
                                         )
-                                    )
-                                    isSubmitted = true
-                                } catch (e: Exception) {
-                                    isSubmitted = true
+                                        if (res.isSuccessful) {
+                                            isSubmitted = true
+                                        } else {
+                                            val err = try {
+                                                val s = res.errorBody()?.string()
+                                                if (!s.isNullOrEmpty()) JSONObject(s).optString("message", "Unable to submit application")
+                                                else "Unable to submit application"
+                                            } catch (_: Exception) {
+                                                "Unable to submit application"
+                                            }
+                                            formError = err
+                                        }
+                                    } catch (e: Exception) {
+                                        formError = "Network error: Unable to submit application."
+                                    } finally {
+                                        isSubmitting = false
+                                    }
                                 }
                             }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary)
                 ) {
-                    Text("Submit Application")
+                    Text(if (isSubmitting) "Submitting..." else "Submit Application")
                 }
             } else {
                 Button(onClick = onDismiss) { Text("Close") }

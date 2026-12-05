@@ -40,7 +40,10 @@ function ChangePasswordModal({ onClose }) {
   const [saving, setSaving] = useState(false);
   async function submit(e) {
     e.preventDefault(); setError("");
-    if (newPassword.length < 6) return setError("New password must be at least 6 characters.");
+    if (!oldPassword || !oldPassword.trim()) return setError("Current password is required.");
+    if (!newPassword.trim() || newPassword.trim().length < 6) return setError("New password must be at least 6 non-whitespace characters.");
+    if (newPassword.length > 100) return setError("New password cannot exceed 100 characters.");
+    if (newPassword === oldPassword) return setError("New password must be different from current password.");
     if (newPassword !== confirmPassword) return setError("New password and confirmation do not match.");
     setSaving(true);
     try { await api.put("/auth/change-password", { oldPassword, newPassword }); onClose(true); }

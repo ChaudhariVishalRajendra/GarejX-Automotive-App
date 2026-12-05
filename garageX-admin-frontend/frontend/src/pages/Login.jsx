@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import api, { API_URL } from "../api";
 import { LockKeyhole, Mail, ArrowRight } from "lucide-react";
 import { ErrorBox } from "../components/UI";
+import { isValidEmail } from "../utils/validators";
 
 export default function Login({ onLogin }) {
   const [email, setEmail] = useState("");
@@ -11,10 +12,17 @@ export default function Login({ onLogin }) {
 
   async function submit(e) {
     e.preventDefault();
-    setLoading(true);
     setError("");
+    const cleanEmail = email.trim();
+    if (!isValidEmail(cleanEmail)) {
+      return setError("Please enter a valid email address.");
+    }
+    if (!password || !password.trim()) {
+      return setError("Password cannot be empty or whitespace.");
+    }
+    setLoading(true);
     try {
-      const r = await api.post("/auth/login", { email, password });
+      const r = await api.post("/auth/login", { email: cleanEmail, password });
       if (r.data.user.role !== "ADMIN") {
         throw new Error("This panel is restricted to ADMIN accounts.");
       }

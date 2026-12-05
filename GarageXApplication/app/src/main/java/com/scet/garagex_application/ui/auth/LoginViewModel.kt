@@ -71,9 +71,9 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun performLogin(onSuccess: (role: String) -> Unit) {
         val email = _uiState.value.email.trim()
-        val password = _uiState.value.password.trim()
+        val password = _uiState.value.password
 
-        // 1. Fresher-friendly input validation
+        // 1. Input validation
         if (email.isEmpty()) {
             _uiState.value = _uiState.value.copy(errorMessage = "Please enter your email address")
             return
@@ -82,7 +82,7 @@ class LoginViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.value = _uiState.value.copy(errorMessage = "Please enter a valid email address")
             return
         }
-        if (password.isEmpty()) {
+        if (password.isBlank()) {
             _uiState.value = _uiState.value.copy(errorMessage = "Please enter your password")
             return
         }

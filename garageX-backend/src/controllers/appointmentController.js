@@ -3,6 +3,7 @@ const Appointment = require("../models/Appointment");
 const Vehicle = require("../models/Vehicle");
 const Service = require("../models/Service");
 const User = require("../models/User");
+const { isValidObjectId, isStartOfTodayOrLater, toFiniteNumber } = require("../utils/validators");
 
 const populate = [
   { path: "customer", select: "name email phone" },
@@ -11,12 +12,33 @@ const populate = [
   { path: "mechanic", select: "name email phone" }
 ];
 
+const ALLOWED_STATUSES = ["PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"];
+const TERMINAL_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
+
 async function createAppointment(req, res) {
   try {
     const { vehicle, service, appointmentDate, problemDescription } = req.body;
 
     if (!vehicle || !service || !appointmentDate) {
       return res.status(400).json({ success: false, message: "vehicle, service and appointmentDate are required" });
+    }
+    if (!isValidObjectId(vehicle) || !isValidObjectId(service)) {
+      return res.status(400).json({ success: false, message: "Valid vehicle and service IDs are required" });
+    }
+
+    const parsedDate = new Date(appointmentDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ success: false, message: "Invalid appointmentDate format" });
+    }
+    if (!isStartOfTodayOrLater(parsedDate)) {
+      return res.status(400).json({ success: false, message: "Appointment date cannot be in the past" });
+    }
+
+    if (problemDescription !== undefined && typeof problemDescription !== "string") {
+      return res.status(400).json({ success: false, message: "problemDescription must be text" });
+    }
+    if (problemDescription && problemDescription.trim().length > 500) {
+      return res.status(400).json({ success: false, message: "problemDescription cannot exceed 500 characters" });
     }
 
     const vehicleData = await Vehicle.findOne({ _id: vehicle, user: req.user._id });
@@ -25,12 +47,30 @@ async function createAppointment(req, res) {
     const serviceData = await Service.findOne({ _id: service, isActive: true });
     if (!serviceData) return res.status(400).json({ success: false, message: "Active service not found" });
 
+    // Prevent double-booking the same vehicle on the same calendar day for active bookings
+    const dayStart = new Date(parsedDate);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    const existingBooking = await Appointment.findOne({
+      vehicle,
+      appointmentDate: { $gte: dayStart, $lte: dayEnd },
+      status: { $nin: TERMINAL_STATUSES }
+    });
+    if (existingBooking) {
+      return res.status(409).json({
+        success: false,
+        message: "This vehicle already has an active appointment on the selected date"
+      });
+    }
+
     const appointment = await Appointment.create({
       customer: req.user._id,
       vehicle,
       service,
-      appointmentDate,
-      problemDescription,
+      appointmentDate: parsedDate,
+      problemDescription: problemDescription ? problemDescription.trim() : "",
       estimatedCost: serviceData.price
     });
 
@@ -70,19 +110,71 @@ async function updateAppointment(req, res) {
   const appointment = await Appointment.findById(req.params.id);
   if (!appointment) return res.status(404).json({ success: false, message: "Appointment not found" });
 
+  if (TERMINAL_STATUSES.includes(appointment.status)) {
+    return res.status(400).json({ success: false, message: `Cannot modify an appointment that is already ${appointment.status}` });
+  }
+
+  let allowedFields = [];
   if (req.user.role === "USER") {
-    if (appointment.customer.toString() !== req.user._id.toString()) return res.status(403).json({ success: false, message: "Access denied" });
-    if (req.body.status && req.body.status !== "CANCELLED") return res.status(403).json({ success: false, message: "User can only cancel an appointment" });
+    if (appointment.customer.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+    if (req.body.status && req.body.status !== "CANCELLED") {
+      return res.status(403).json({ success: false, message: "User can only cancel an appointment" });
+    }
+    if (req.body.mechanicNotes !== undefined || req.body.finalCost !== undefined) {
+      return res.status(403).json({ success: false, message: "Users cannot modify mechanic notes or final cost" });
+    }
+    allowedFields = ["appointmentDate", "problemDescription", "status"];
+  } else if (req.user.role === "MECHANIC") {
+    if (appointment.mechanic?.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+    if (req.body.status && !["IN_PROGRESS", "COMPLETED"].includes(req.body.status)) {
+      return res.status(403).json({ success: false, message: "Mechanic can only update status to IN_PROGRESS or COMPLETED" });
+    }
+    allowedFields = ["status", "mechanicNotes", "finalCost"];
+  } else {
+    allowedFields = ["appointmentDate", "problemDescription", "status", "mechanicNotes", "finalCost"];
   }
 
-  if (req.user.role === "MECHANIC" && appointment.mechanic?.toString() !== req.user._id.toString()) {
-    return res.status(403).json({ success: false, message: "Access denied" });
+  if (req.body.status !== undefined && !ALLOWED_STATUSES.includes(req.body.status)) {
+    return res.status(400).json({ success: false, message: "Invalid appointment status" });
   }
 
-  const fields = ["appointmentDate", "problemDescription", "status", "mechanicNotes", "finalCost"];
-  fields.forEach((field) => {
-    if (req.body[field] !== undefined) appointment[field] = req.body[field];
-  });
+  if (req.body.appointmentDate !== undefined && allowedFields.includes("appointmentDate")) {
+    const newDate = new Date(req.body.appointmentDate);
+    if (Number.isNaN(newDate.getTime()) || !isStartOfTodayOrLater(newDate)) {
+      return res.status(400).json({ success: false, message: "Appointment date must be a valid future or today date" });
+    }
+    appointment.appointmentDate = newDate;
+  }
+
+  if (req.body.finalCost !== undefined && allowedFields.includes("finalCost")) {
+    const parsedCost = toFiniteNumber(req.body.finalCost);
+    if (Number.isNaN(parsedCost) || parsedCost < 0) {
+      return res.status(400).json({ success: false, message: "finalCost must be a non-negative number" });
+    }
+    appointment.finalCost = parsedCost;
+  }
+
+  if (req.body.problemDescription !== undefined && allowedFields.includes("problemDescription")) {
+    if (typeof req.body.problemDescription !== "string" || req.body.problemDescription.trim().length > 500) {
+      return res.status(400).json({ success: false, message: "problemDescription must be text up to 500 characters" });
+    }
+    appointment.problemDescription = req.body.problemDescription.trim();
+  }
+
+  if (req.body.mechanicNotes !== undefined && allowedFields.includes("mechanicNotes")) {
+    if (typeof req.body.mechanicNotes !== "string" || req.body.mechanicNotes.trim().length > 1000) {
+      return res.status(400).json({ success: false, message: "mechanicNotes must be text up to 1000 characters" });
+    }
+    appointment.mechanicNotes = req.body.mechanicNotes.trim();
+  }
+
+  if (req.body.status !== undefined && allowedFields.includes("status")) {
+    appointment.status = req.body.status;
+  }
 
   await appointment.save();
   await appointment.populate(populate);
@@ -90,28 +182,41 @@ async function updateAppointment(req, res) {
 }
 
 async function assignMechanic(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid appointment ID" });
   const { mechanicId } = req.body;
-  if (!mongoose.isValidObjectId(mechanicId)) return res.status(400).json({ success: false, message: "Valid mechanicId is required" });
+  if (!isValidObjectId(mechanicId)) return res.status(400).json({ success: false, message: "Valid mechanicId is required" });
 
   const mechanic = await User.findOne({ _id: mechanicId, role: "MECHANIC" });
   if (!mechanic) return res.status(400).json({ success: false, message: "Mechanic not found" });
 
-  const appointment = await Appointment.findByIdAndUpdate(
-    req.params.id,
-    { mechanic: mechanicId, status: "ASSIGNED" },
-    { new: true }
-  ).populate(populate);
+  const existing = await Appointment.findById(req.params.id);
+  if (!existing) return res.status(404).json({ success: false, message: "Appointment not found" });
+  if (TERMINAL_STATUSES.includes(existing.status)) {
+    return res.status(400).json({ success: false, message: `Cannot assign mechanic to a ${existing.status} appointment` });
+  }
 
-  if (!appointment) return res.status(404).json({ success: false, message: "Appointment not found" });
-  res.json({ success: true, message: "Mechanic assigned", appointment });
+  existing.mechanic = mechanicId;
+  existing.status = "ASSIGNED";
+  await existing.save();
+  await existing.populate(populate);
+
+  res.json({ success: true, message: "Mechanic assigned", appointment: existing });
 }
 
 async function cancelAppointment(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid appointment ID" });
+
   const appointment = await Appointment.findById(req.params.id);
   if (!appointment) return res.status(404).json({ success: false, message: "Appointment not found" });
 
+  if (req.user.role === "MECHANIC") {
+    return res.status(403).json({ success: false, message: "Mechanics cannot cancel customer appointments" });
+  }
   if (req.user.role === "USER" && appointment.customer.toString() !== req.user._id.toString()) {
     return res.status(403).json({ success: false, message: "Access denied" });
+  }
+  if (TERMINAL_STATUSES.includes(appointment.status)) {
+    return res.status(400).json({ success: false, message: `Appointment is already ${appointment.status}` });
   }
 
   appointment.status = "CANCELLED";

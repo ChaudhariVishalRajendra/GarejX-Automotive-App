@@ -53,7 +53,17 @@ app.use((req, res) => {
 
 app.use((error, req, res, next) => {
   console.error(error);
-  res.status(500).json({ success: false, message: "Server error", error: error.message });
+  if (error.name === "ValidationError") {
+    const firstMsg = Object.values(error.errors || {})[0]?.message || error.message;
+    return res.status(400).json({ success: false, message: firstMsg });
+  }
+  if (error.name === "CastError") {
+    return res.status(400).json({ success: false, message: `Invalid ${error.path || "identifier"}` });
+  }
+  if (error.code === 11000) {
+    return res.status(409).json({ success: false, message: "Duplicate record already exists" });
+  }
+  res.status(error.status || 500).json({ success: false, message: error.message || "Server error" });
 });
 
 module.exports = app;

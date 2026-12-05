@@ -1,5 +1,6 @@
 const Brand = require("../models/Brand");
 const VehicleModel = require("../models/VehicleModel");
+const { escapeRegex } = require("../utils/validators");
 
 exports.getBrands = async (req, res) => {
   try {
@@ -17,7 +18,7 @@ exports.getModelsByBrand = async (req, res) => {
     if (brandId.match(/^[0-9a-fA-F]{24}$/)) {
       query = { brand: brandId };
     } else {
-      query = { brandName: new RegExp(`^${brandId}$`, "i") };
+      query = { brandName: new RegExp(`^${escapeRegex(brandId)}$`, "i") };
     }
     const models = await VehicleModel.find(query).sort({ order: 1, name: 1 });
     res.json({ success: true, count: models.length, models });

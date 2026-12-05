@@ -5,6 +5,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import com.scet.garagex_application.ui.theme.TextPrimary
+import com.scet.garagex_application.ui.utils.FormValidators
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.dto.AppointmentDto
 import com.scet.garagex_application.data.remote.dto.BillItemDto
 import com.scet.garagex_application.ui.appointments.AppointmentStatusBadge
@@ -466,6 +468,7 @@ fun CompleteJobDialog(
 ) {
     var notes by remember { mutableStateOf("") }
     var costText by remember { mutableStateOf("${job.estimatedCost?.toInt() ?: 2000}") }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -480,7 +483,7 @@ fun CompleteJobDialog(
 
                 OutlinedTextField(
                     value = notes,
-                    onValueChange = { notes = it },
+                    onValueChange = { notes = it; formError = null },
                     label = { Text("Mechanic Diagnostic Notes") },
                     placeholder = { Text("e.g. Changed oil, replaced front brake pads") },
                     modifier = Modifier.fillMaxWidth(),
@@ -499,7 +502,10 @@ fun CompleteJobDialog(
 
                 OutlinedTextField(
                     value = costText,
-                    onValueChange = { costText = it.filter { char -> char.isDigit() || char == '.' } },
+                    onValueChange = {
+                        costText = FormValidators.filterDecimalInput(it)
+                        formError = null
+                    },
                     label = { Text("Final Labor & Parts Cost (₹)") },
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -511,13 +517,27 @@ fun CompleteJobDialog(
                         cursorColor = DeepBurgundy
                     )
                 )
+
+                if (formError != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = formError ?: "", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val cost = costText.toDoubleOrNull() ?: 0.0
-                    onConfirm(notes, cost)
+                    val cleanNotes = notes.trim()
+                    val cost = costText.trim().toDoubleOrNull()
+                    if (cleanNotes.length < 3) {
+                        formError = "Please enter diagnostic notes (at least 3 characters)."
+                        return@Button
+                    }
+                    if (cost == null || cost <= 0.0) {
+                        formError = "Please enter a valid final cost greater than ₹0."
+                        return@Button
+                    }
+                    onConfirm(cleanNotes, cost)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
             ) {
@@ -545,6 +565,7 @@ fun InBayBillDialog(
     var itemQty by remember { mutableStateOf("1") }
     var itemPrice by remember { mutableStateOf("1500") }
     var laborPrice by remember { mutableStateOf("500") }
+    var formError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -568,7 +589,7 @@ fun InBayBillDialog(
 
                 OutlinedTextField(
                     value = itemName,
-                    onValueChange = { itemName = it },
+                    onValueChange = { itemName = it; formError = null },
                     label = { Text("Primary Spare Part") },
                     modifier = Modifier.fillMaxWidth(),
                     colors = fieldColors
@@ -579,14 +600,20 @@ fun InBayBillDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = itemQty,
-                        onValueChange = { itemQty = it.filter { c -> c.isDigit() } },
+                        onValueChange = {
+                            itemQty = it.filter { c -> c.isDigit() }.take(4)
+                            formError = null
+                        },
                         label = { Text("Qty") },
                         modifier = Modifier.weight(1f),
                         colors = fieldColors
                     )
                     OutlinedTextField(
                         value = itemPrice,
-                        onValueChange = { itemPrice = it.filter { c -> c.isDigit() || c == '.' } },
+                        onValueChange = {
+                            itemPrice = FormValidators.filterDecimalInput(it)
+                            formError = null
+                        },
                         label = { Text("Part Price (₹)") },
                         modifier = Modifier.weight(1.5f),
                         colors = fieldColors
@@ -597,25 +624,59 @@ fun InBayBillDialog(
 
                 OutlinedTextField(
                     value = laborPrice,
-                    onValueChange = { laborPrice = it.filter { c -> c.isDigit() || c == '.' } },
+                    onValueChange = {
+                        laborPrice = FormValidators.filterDecimalInput(it)
+                        formError = null
+                    },
                     label = { Text("Labor Charges (₹)") },
                     modifier = Modifier.fillMaxWidth(),
                     colors = fieldColors
                 )
+
+                if (formError != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(text = formError ?: "", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val pQty = itemQty.toIntOrNull() ?: 1
-                    val pPrice = itemPrice.toDoubleOrNull() ?: 0.0
-                    val lPrice = laborPrice.toDoubleOrNull() ?: 0.0
+                    val cleanName = itemName.trim()
+                    val pQty = itemQty.trim().toIntOrNull()
+                    val pPrice = itemPrice.trim().toDoubleOrNull()
+                    val lPrice = laborPrice.trim().toDoubleOrNull()
+
+                    if (cleanName.isEmpty()) {
+                        formError = "Please enter the spare part or service item name."
+                        return@Button
+                    }
+                    if (pQty == null || pQty < 1) {
+                        formError = "Quantity must be at least 1."
+                        return@Button
+                    }
+                    if (pPrice == null || pPrice < 0.0) {
+                        formError = "Enter a valid spare part price (₹0 or more)."
+                        return@Button
+                    }
+                    if (lPrice == null || lPrice < 0.0) {
+                        formError = "Enter valid labor charges (₹0 or more)."
+                        return@Button
+                    }
+                    val subtotal = (pQty * pPrice) + lPrice
+                    if (subtotal <= 0.0) {
+                        formError = "Total bill amount must be greater than ₹0."
+                        return@Button
+                    }
+
+                    val tax = 100.0
+                    val discount = if (subtotal + tax > 50.0) 50.0 else 0.0
 
                     val items = listOf(
-                        BillItemDto(name = itemName.ifBlank { "Replacement Parts" }, quantity = pQty, price = pPrice),
+                        BillItemDto(name = cleanName, quantity = pQty, price = pPrice),
                         BillItemDto(name = "Workshop Labor & Inspection", quantity = 1, price = lPrice)
                     )
-                    onConfirm(items, 100.0, 50.0) // 100 tax, 50 discount
+                    onConfirm(items, tax, discount)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
             ) {

@@ -90,6 +90,10 @@ class MechanicViewModel : ViewModel() {
         notes: String,
         finalCost: Double
     ) {
+        if (notes.isBlank() || finalCost <= 0.0) {
+            _uiState.update { it.copy(errorMessage = "Notes and a positive final cost are required.") }
+            return
+        }
         viewModelScope.launch {
             try {
                 val api = RetrofitClient.getApiService(context)
@@ -97,13 +101,15 @@ class MechanicViewModel : ViewModel() {
                     appointmentId,
                     UpdateAppointmentRequest(
                         status = "COMPLETED",
-                        mechanicNotes = notes,
+                        mechanicNotes = notes.trim(),
                         finalCost = finalCost
                     )
                 )
                 if (resp.isSuccessful) {
                     _uiState.update { it.copy(actionSuccessMessage = "Job marked as COMPLETED!") }
                     loadWorkshopData(context)
+                } else {
+                    _uiState.update { it.copy(errorMessage = "Failed to complete job (${resp.code()})") }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.localizedMessage) }
@@ -119,6 +125,10 @@ class MechanicViewModel : ViewModel() {
         discount: Double,
         onSuccess: () -> Unit
     ) {
+        if (items.isEmpty() || items.any { it.name.isBlank() || it.quantity < 1 || it.price < 0.0 } || tax < 0.0 || discount < 0.0) {
+            _uiState.update { it.copy(errorMessage = "Invalid bill items or totals.") }
+            return
+        }
         viewModelScope.launch {
             try {
                 val api = RetrofitClient.getApiService(context)
