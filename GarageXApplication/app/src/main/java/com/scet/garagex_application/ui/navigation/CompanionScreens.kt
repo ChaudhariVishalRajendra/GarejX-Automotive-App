@@ -1,7 +1,7 @@
 package com.scet.garagex_application.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -11,18 +11,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import com.scet.garagex_application.data.remote.RetrofitClient
+import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
+import com.scet.garagex_application.data.remote.dto.StoreOrderItemPayload
+import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
+import com.scet.garagex_application.data.remote.dto.WalletPayRequest
 import com.scet.garagex_application.ui.theme.*
+import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
+import com.scet.garagex_application.ui.utils.findActivity
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,7 +94,7 @@ fun HelpScreen() {
             }
 
             val faqs = listOf(
-                "How does the ₹1,500 GarejX Money work?" to "Your welcome credits can be applied at checkout for any service booking or spare parts purchase.",
+                "How does the ₹1,500 GarejX Money work?" to "Your welcome credits can be applied at checkout for any service booking, invoice, or GoStore order.",
                 "Is there warranty on spare parts?" to "Yes, all OEM and OES spare parts fitted by GarejX workshops carry a 1-year / 10,000 km warranty.",
                 "How do I track my vehicle live?" to "Once the mechanic begins work, the live stepped progress tracker updates your status in real-time."
             )
@@ -114,25 +121,46 @@ data class StoreProduct(
     val name: String,
     val category: String,
     val price: String,
+    val priceValue: Double,
     val rating: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
+    val icon: ImageVector
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GoStoreScreen() {
-    val storeItems = listOf(
-        StoreProduct("Castrol EDGE 5W-40 Synthetic Oil (4L)", "Engine Oil", "₹ 2,850", "4.8 ★", Icons.Default.Build),
-        StoreProduct("Bosch Clear Advantage Wiper Set", "Wipers", "₹ 849", "4.7 ★", Icons.Default.DirectionsCar),
-        StoreProduct("70mai Dash Cam 1S FHD 1080P", "Electronics", "₹ 3,999", "4.9 ★", Icons.Default.Videocam),
-        StoreProduct("Qubo Smart Tyre Inflator (150 PSI)", "Emergency", "₹ 2,699", "4.8 ★", Icons.Default.Speed),
-        StoreProduct("Ambi Pur Car Fragrance Gel (Aqua)", "Fragrance", "₹ 299", "4.6 ★", Icons.Default.Spa),
-        StoreProduct("3M Microfiber Detailing Cloth (4-Pack)", "Car Care", "₹ 449", "4.9 ★", Icons.Default.CleaningServices),
-        StoreProduct("Portronics 15W Car Mobile Mount", "Accessories", "₹ 1,199", "4.7 ★", Icons.Default.PhoneAndroid),
-        StoreProduct("Wipro High-Power Car Vacuum Cleaner", "Car Care", "₹ 1,599", "4.6 ★", Icons.Default.ElectricalServices)
-    )
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val scope = rememberCoroutineScope()
 
-    var addedItem by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val storeItems = remember {
+        listOf(
+            StoreProduct("Castrol EDGE 5W-40 Synthetic Oil (4L)", "Engine Oil", "₹ 2,850", 2850.0, "4.8 ★", Icons.Default.Build),
+            StoreProduct("Bosch Clear Advantage Wiper Set", "Wipers", "₹ 849", 849.0, "4.7 ★", Icons.Default.DirectionsCar),
+            StoreProduct("70mai Dash Cam 1S FHD 1080P", "Electronics", "₹ 3,999", 3999.0, "4.9 ★", Icons.Default.Videocam),
+            StoreProduct("Qubo Smart Tyre Inflator (150 PSI)", "Emergency", "₹ 2,699", 2699.0, "4.8 ★", Icons.Default.Speed),
+            StoreProduct("Ambi Pur Car Fragrance Gel (Aqua)", "Fragrance", "₹ 299", 299.0, "4.6 ★", Icons.Default.Spa),
+            StoreProduct("3M Microfiber Detailing Cloth (4-Pack)", "Car Care", "₹ 449", 449.0, "4.9 ★", Icons.Default.CleaningServices),
+            StoreProduct("Portronics 15W Car Mobile Mount", "Accessories", "₹ 1,199", 1199.0, "4.7 ★", Icons.Default.PhoneAndroid),
+            StoreProduct("Wipro High-Power Car Vacuum Cleaner", "Car Care", "₹ 1,599", 1599.0, "4.6 ★", Icons.Default.ElectricalServices)
+        )
+    }
+
+    val cart = remember { mutableStateMapOf<String, Int>() }
+    var isCheckingOut by remember { mutableStateOf(false) }
+    var orderBanner by remember { mutableStateOf<String?>(null) }
+    var errorBanner by remember { mutableStateOf<String?>(null) }
+
+    val totalItemsCount = cart.values.sum()
+    val totalAmount = storeItems.sumOf { item -> (cart[item.name] ?: 0) * item.priceValue }
+
+    fun buildPayloadItems(): List<StoreOrderItemPayload> {
+        return storeItems.mapNotNull { item ->
+            val qty = cart[item.name] ?: 0
+            if (qty > 0) StoreOrderItemPayload(name = item.name, category = item.category, price = item.priceValue, quantity = qty)
+            else null
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -143,8 +171,153 @@ fun GoStoreScreen() {
                         Text("100% Genuine Auto Parts & Care", fontSize = 11.sp, color = TextSecondary)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
+        },
+        bottomBar = {
+            if (totalItemsCount > 0) {
+                Surface(
+                    color = Color.White,
+                    shadowElevation = 10.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "$totalItemsCount item(s) in cart",
+                                fontSize = 13.sp,
+                                color = TextSecondary,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Total: ₹ ${totalAmount.toInt()}",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = DeepBurgundyPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                enabled = !isCheckingOut,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    val items = buildPayloadItems()
+                                    if (items.isEmpty()) return@OutlinedButton
+                                    scope.launch {
+                                        isCheckingOut = true
+                                        errorBanner = null
+                                        try {
+                                            val res = RetrofitClient.apiService.payWithWallet(
+                                                WalletPayRequest(purpose = "GOSTORE", items = items)
+                                            )
+                                            if (res.isSuccessful && res.body()?.success == true) {
+                                                val oid = res.body()?.storeOrderId?.takeLast(6)?.uppercase() ?: "OK"
+                                                cart.clear()
+                                                orderBanner = "✓ Order #$oid placed via GarejX Wallet!"
+                                            } else {
+                                                val raw = res.errorBody()?.string()
+                                                errorBanner = try {
+                                                    if (!raw.isNullOrEmpty()) JSONObject(raw).optString("message", "Wallet checkout failed") else "Wallet checkout failed"
+                                                } catch (_: Exception) { "Wallet checkout failed" }
+                                            }
+                                        } catch (e: Exception) {
+                                            errorBanner = e.localizedMessage ?: "Network error"
+                                        } finally {
+                                            isCheckingOut = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text("Pay Wallet", fontSize = 12.sp, color = DeepBurgundyPrimary)
+                            }
+                            Button(
+                                enabled = !isCheckingOut,
+                                modifier = Modifier.weight(1.3f),
+                                colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary),
+                                onClick = {
+                                    val items = buildPayloadItems()
+                                    if (items.isEmpty()) return@Button
+                                    if (activity == null) {
+                                        Toast.makeText(context, "Unable to launch Razorpay", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    scope.launch {
+                                        isCheckingOut = true
+                                        errorBanner = null
+                                        try {
+                                            val orderRes = RetrofitClient.apiService.createPaymentOrder(
+                                                CreatePaymentOrderRequest(purpose = "GOSTORE", items = items)
+                                            )
+                                            if (orderRes.isSuccessful && orderRes.body()?.success == true) {
+                                                val order = orderRes.body()!!
+                                                RazorpayPaymentBridge.startCheckout(
+                                                    activity = activity,
+                                                    keyId = order.keyId.orEmpty(),
+                                                    orderId = order.orderId.orEmpty(),
+                                                    amountInPaise = order.amount,
+                                                    description = "GoStore Accessories ($totalItemsCount items)",
+                                                    onSuccess = { rzpOrderId, rzpPaymentId, rzpSig ->
+                                                        scope.launch {
+                                                            try {
+                                                                val vRes = RetrofitClient.apiService.verifyPayment(
+                                                                    VerifyPaymentRequest(
+                                                                        razorpayOrderId = rzpOrderId,
+                                                                        razorpayPaymentId = rzpPaymentId,
+                                                                        razorpaySignature = rzpSig,
+                                                                        paymentId = order.paymentId
+                                                                    )
+                                                                )
+                                                                if (vRes.isSuccessful && vRes.body()?.success == true) {
+                                                                    val oid = vRes.body()?.storeOrderId?.takeLast(6)?.uppercase() ?: "OK"
+                                                                    cart.clear()
+                                                                    orderBanner = "✓ Order #$oid confirmed via Razorpay!"
+                                                                } else {
+                                                                    errorBanner = "Payment verification failed."
+                                                                }
+                                                            } catch (e: Exception) {
+                                                                errorBanner = e.localizedMessage ?: "Verification error"
+                                                            } finally {
+                                                                isCheckingOut = false
+                                                            }
+                                                        }
+                                                    },
+                                                    onError = { err ->
+                                                        isCheckingOut = false
+                                                        errorBanner = err
+                                                    }
+                                                )
+                                            } else {
+                                                isCheckingOut = false
+                                                val raw = orderRes.errorBody()?.string()
+                                                errorBanner = try {
+                                                    if (!raw.isNullOrEmpty()) JSONObject(raw).optString("message", "Unable to start payment") else "Unable to start payment"
+                                                } catch (_: Exception) { "Unable to start payment" }
+                                            }
+                                        } catch (e: Exception) {
+                                            isCheckingOut = false
+                                            errorBanner = e.localizedMessage ?: "Network error"
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (isCheckingOut) "Processing..." else "Pay Razorpay", fontSize = 12.sp, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            }
         },
         containerColor = WarmCreamBackground
     ) { innerPadding ->
@@ -154,19 +327,36 @@ fun GoStoreScreen() {
                 .padding(innerPadding)
                 .padding(14.dp)
         ) {
-            if (addedItem != null) {
+            if (orderBanner != null) {
                 Surface(
-                    color = DeepBurgundyPrimary,
+                    color = BadgeContainerGreen,
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp)
+                        .padding(bottom = 10.dp)
                 ) {
                     Text(
-                        text = "✓ Added \"$addedItem\" to garage cart!",
-                        color = DeepBurgundyOnPrimary,
+                        text = orderBanner ?: "",
+                        color = EmeraldBadgeGreen,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    )
+                }
+            }
+
+            if (errorBanner != null) {
+                Surface(
+                    color = StatusErrorRed.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
+                ) {
+                    Text(
+                        text = errorBanner ?: "",
+                        color = StatusErrorRed,
+                        fontSize = 12.sp,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
@@ -179,14 +369,14 @@ fun GoStoreScreen() {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(storeItems) { item ->
+                    val qty = cart[item.name] ?: 0
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            // Product Icon Banner
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -201,7 +391,7 @@ fun GoStoreScreen() {
                                     modifier = Modifier.size(38.dp)
                                 )
                                 Surface(
-                                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f),
+                                    color = Color.White.copy(alpha = 0.9f),
                                     shape = RoundedCornerShape(4.dp),
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
@@ -251,14 +441,50 @@ fun GoStoreScreen() {
                                     fontWeight = FontWeight.ExtraBold,
                                     color = DeepBurgundyPrimary
                                 )
-                                Button(
-                                    onClick = { addedItem = item.name },
-                                    colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.height(28.dp),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text("Add", fontSize = 11.sp, color = DeepBurgundyOnPrimary)
+                                if (qty == 0) {
+                                    Button(
+                                        onClick = {
+                                            orderBanner = null
+                                            cart[item.name] = 1
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(28.dp),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text("Add", fontSize = 11.sp, color = DeepBurgundyOnPrimary)
+                                    }
+                                } else {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = RoundedCornerShape(4.dp),
+                                            color = WarmCreamSurfaceVariant
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                IconButton(
+                                                    onClick = {
+                                                        if (qty <= 1) cart.remove(item.name) else cart[item.name] = qty - 1
+                                                    },
+                                                    modifier = Modifier.size(26.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Remove, contentDescription = "Less", modifier = Modifier.size(14.dp))
+                                                }
+                                                Text(
+                                                    text = "$qty",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TextPrimary,
+                                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                                )
+                                                IconButton(
+                                                    onClick = { cart[item.name] = qty + 1 },
+                                                    modifier = Modifier.size(26.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Add, contentDescription = "More", modifier = Modifier.size(14.dp))
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

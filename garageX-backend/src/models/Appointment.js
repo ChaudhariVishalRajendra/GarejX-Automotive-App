@@ -15,7 +15,10 @@ const appointmentSchema = new mongoose.Schema(
     },
     mechanicNotes: { type: String, default: "", trim: true, maxlength: 1000 },
     estimatedCost: { type: Number, default: 0, min: 0 },
-    finalCost: { type: Number, default: 0, min: 0 }
+    finalCost: { type: Number, default: 0, min: 0 },
+    paymentStatus: { type: String, enum: ["UNPAID", "ADVANCE_PAID", "PAID"], default: "UNPAID" },
+    paidAmount: { type: Number, default: 0, min: 0 },
+    paymentId: { type: String, default: "" }
   },
   { timestamps: true }
 );

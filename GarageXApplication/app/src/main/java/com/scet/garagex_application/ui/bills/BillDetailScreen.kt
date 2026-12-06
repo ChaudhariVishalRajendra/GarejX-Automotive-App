@@ -1,9 +1,8 @@
 package com.scet.garagex_application.ui.bills
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
+import com.scet.garagex_application.ui.utils.findActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -288,24 +288,53 @@ fun BillDetailScreen(
                 }
 
                 // Payment Action Buttons
+                if (uiState.errorMessage != null) {
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = uiState.errorMessage ?: "",
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (uiState.paymentMessage != null) {
+                    item {
+                        Surface(
+                            color = StatusCompleted.copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = uiState.paymentMessage ?: "",
+                                color = StatusCompleted,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+                    }
+                }
+
                 if (!bill.isPaid()) {
                     item {
+                        val activity = context.findActivity()
                         Button(
                             onClick = {
-                                val amount = bill.grandTotal ?: 0.0
-                                if (amount <= 0.0) {
-                                    Toast.makeText(context, "Invalid bill amount for UPI payment.", Toast.LENGTH_SHORT).show()
-                                    return@Button
-                                }
-                                val upiUri = Uri.parse("upi://pay?pa=garejx@upi&pn=GarejX%20Workshop&mc=0000&tid=${bill.getEffectiveId()}&tr=${bill.getEffectiveId()}&tn=GarejX%20Bill%20Payment&am=$amount&cu=INR")
-                                val upiIntent = Intent(Intent.ACTION_VIEW, upiUri)
-                                val chooser = Intent.createChooser(upiIntent, "Pay with UPI App")
-                                try {
-                                    context.startActivity(chooser)
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, "No UPI app installed on device. You can simulate payment below.", Toast.LENGTH_LONG).show()
+                                if (activity != null) {
+                                    viewModel.startRazorpayBillPayment(activity, bill)
+                                } else {
+                                    Toast.makeText(context, "Unable to open checkout screen.", Toast.LENGTH_SHORT).show()
                                 }
                             },
+                            enabled = !uiState.isProcessingPayment,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -315,22 +344,33 @@ fun BillDetailScreen(
                         ) {
                             Icon(imageVector = Icons.Default.Payment, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Pay via UPI App (GPay / PhonePe)", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (uiState.isProcessingPayment) "Processing Payment..." else "Pay Online (Razorpay / UPI / Card)",
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 
                     item {
                         OutlinedButton(
-                            onClick = {
-                                viewModel.markBillPaid(context, bill.getEffectiveId())
-                                Toast.makeText(context, "Bill marked as PAID!", Toast.LENGTH_SHORT).show()
-                            },
+                            onClick = { viewModel.payBillWithWallet(context, bill.getEffectiveId()) },
+                            enabled = !uiState.isProcessingPayment,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = StatusCompleted)
+                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = DeepBurgundy)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Confirm Cash / Direct Payment", color = DeepBurgundy)
+                            Text("Pay with GarejX Money Wallet", color = DeepBurgundy, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    item {
+                        TextButton(
+                            onClick = { viewModel.markBillPaid(context, bill.getEffectiveId()) },
+                            enabled = !uiState.isProcessingPayment,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Mark Cash Paid at Workshop", color = MutedSageGrey)
                         }
                     }
                 } else {

@@ -15,6 +15,7 @@ const categoryRoutes = require("./routes/categoryRoutes");
 const walletRoutes = require("./routes/walletRoutes");
 const sosRoutes = require("./routes/sosRoutes");
 const partnerRoutes = require("./routes/partnerRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use("/api", categoryRoutes);
 app.use("/api/wallet", walletRoutes);
 app.use("/api/sos", sosRoutes);
 app.use("/api/partners", partnerRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "API route not found" });

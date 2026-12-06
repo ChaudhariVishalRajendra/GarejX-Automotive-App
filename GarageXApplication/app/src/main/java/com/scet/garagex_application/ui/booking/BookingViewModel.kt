@@ -1,13 +1,19 @@
 package com.scet.garagex_application.ui.booking
 
+import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scet.garagex_application.data.remote.RetrofitClient
+import com.scet.garagex_application.data.remote.dto.BookingPaymentPayload
 import com.scet.garagex_application.data.remote.dto.CreateAppointmentRequest
+import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
 import com.scet.garagex_application.data.remote.dto.ServiceDto
 import com.scet.garagex_application.data.remote.dto.VehicleDto
+import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
+import com.scet.garagex_application.data.remote.dto.WalletPayRequest
 import com.scet.garagex_application.ui.utils.FormValidators
+import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
 import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -234,6 +240,139 @@ class BookingViewModel : ViewModel() {
                         errorMessage = e.localizedMessage ?: "Could not submit appointment"
                     )
                 }
+            }
+        }
+    }
+
+    fun submitPaidBookingWithRazorpay(activity: Activity) {
+        val state = _uiState.value
+        val vehicleId = state.selectedVehicle?.getEffectiveId()
+        val serviceId = state.selectedService?.getEffectiveId()
+        val dateMillis = state.appointmentDateMillis
+
+        if (vehicleId.isNullOrBlank() || serviceId.isNullOrBlank()) {
+            _uiState.update { it.copy(errorMessage = "Incomplete booking details") }
+            return
+        }
+        if (dateMillis == null || !FormValidators.isTodayOrFuturePickerDate(dateMillis)) {
+            _uiState.update { it.copy(errorMessage = "Please select a valid appointment date (today or future)") }
+            return
+        }
+
+        val bookingPayload = BookingPaymentPayload(
+            vehicle = vehicleId,
+            service = serviceId,
+            appointmentDate = state.isoDateString,
+            problemDescription = state.problemDescription.trim().ifBlank { null }
+        )
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val api = RetrofitClient.getApiService(activity)
+                val orderRes = api.createPaymentOrder(
+                    CreatePaymentOrderRequest(purpose = "BOOKING", booking = bookingPayload)
+                )
+                if (orderRes.isSuccessful && orderRes.body()?.success == true) {
+                    val order = orderRes.body()!!
+                    RazorpayPaymentBridge.startCheckout(
+                        activity = activity,
+                        keyId = order.keyId.orEmpty(),
+                        orderId = order.orderId.orEmpty(),
+                        amountInPaise = order.amount,
+                        description = "Service: ${state.selectedService.name}",
+                        onSuccess = { rzpOrderId, rzpPaymentId, rzpSig ->
+                            viewModelScope.launch {
+                                try {
+                                    val vRes = api.verifyPayment(
+                                        VerifyPaymentRequest(
+                                            razorpayOrderId = rzpOrderId,
+                                            razorpayPaymentId = rzpPaymentId,
+                                            razorpaySignature = rzpSig,
+                                            paymentId = order.paymentId
+                                        )
+                                    )
+                                    if (vRes.isSuccessful && vRes.body()?.success == true) {
+                                        _uiState.update {
+                                            it.copy(
+                                                isSubmitting = false,
+                                                isBookingSuccess = true,
+                                                createdAppointmentId = vRes.body()?.appointmentId
+                                            )
+                                        }
+                                    } else {
+                                        _uiState.update {
+                                            it.copy(isSubmitting = false, errorMessage = "Booking payment verification failed")
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    _uiState.update {
+                                        it.copy(isSubmitting = false, errorMessage = e.localizedMessage ?: "Verification error")
+                                    }
+                                }
+                            }
+                        },
+                        onError = { err ->
+                            _uiState.update { it.copy(isSubmitting = false, errorMessage = err) }
+                        }
+                    )
+                } else {
+                    val rawErr = orderRes.errorBody()?.string()
+                    val serverMsg = try {
+                        if (!rawErr.isNullOrEmpty()) JSONObject(rawErr).optString("message", "Payment order failed") else "Payment order failed"
+                    } catch (_: Exception) { "Payment order failed" }
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = serverMsg) }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = e.localizedMessage ?: "Network error") }
+            }
+        }
+    }
+
+    fun submitBookingWithWallet(context: Context) {
+        val state = _uiState.value
+        val vehicleId = state.selectedVehicle?.getEffectiveId()
+        val serviceId = state.selectedService?.getEffectiveId()
+        val dateMillis = state.appointmentDateMillis
+
+        if (vehicleId.isNullOrBlank() || serviceId.isNullOrBlank()) {
+            _uiState.update { it.copy(errorMessage = "Incomplete booking details") }
+            return
+        }
+        if (dateMillis == null || !FormValidators.isTodayOrFuturePickerDate(dateMillis)) {
+            _uiState.update { it.copy(errorMessage = "Please select a valid appointment date (today or future)") }
+            return
+        }
+
+        val bookingPayload = BookingPaymentPayload(
+            vehicle = vehicleId,
+            service = serviceId,
+            appointmentDate = state.isoDateString,
+            problemDescription = state.problemDescription.trim().ifBlank { null }
+        )
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            try {
+                val api = RetrofitClient.getApiService(context)
+                val res = api.payWithWallet(WalletPayRequest(purpose = "BOOKING", booking = bookingPayload))
+                if (res.isSuccessful && res.body()?.success == true) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            isBookingSuccess = true,
+                            createdAppointmentId = res.body()?.appointmentId
+                        )
+                    }
+                } else {
+                    val rawErr = res.errorBody()?.string()
+                    val serverMsg = try {
+                        if (!rawErr.isNullOrEmpty()) JSONObject(rawErr).optString("message", "Wallet booking failed") else "Wallet booking failed"
+                    } catch (_: Exception) { "Wallet booking failed" }
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = serverMsg) }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = e.localizedMessage ?: "Wallet payment error") }
             }
         }
     }

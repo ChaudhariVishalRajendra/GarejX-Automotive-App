@@ -4,7 +4,7 @@ const Appointment = require("../models/Appointment");
 const { isNonEmptyString, isValidObjectId, toFiniteNumber } = require("../utils/validators");
 
 const PAYMENT_STATUSES = ["PENDING", "PAID"];
-const PAYMENT_METHODS = ["CASH", "UPI", "CARD", "OTHER"];
+const PAYMENT_METHODS = ["CASH", "UPI", "CARD", "RAZORPAY", "WALLET", "OTHER"];
 
 async function createBill(req, res) {
   try {

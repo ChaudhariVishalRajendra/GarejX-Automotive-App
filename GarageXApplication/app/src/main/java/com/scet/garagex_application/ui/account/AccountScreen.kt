@@ -29,11 +29,15 @@ import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.ApplyPartnerRequest
+import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
 import com.scet.garagex_application.data.remote.dto.UserDto
+import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
 import com.scet.garagex_application.data.remote.dto.WalletResponse
 import com.scet.garagex_application.ui.components.drawVerticalScrollbar
 import com.scet.garagex_application.ui.theme.*
 import com.scet.garagex_application.ui.utils.FormValidators
+import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
+import com.scet.garagex_application.ui.utils.findActivity
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -71,6 +75,7 @@ fun AccountScreen(
     var showReferSheet by remember { mutableStateOf(false) }
     var showPartnerDialog by remember { mutableStateOf(false) }
     var showWalletLedger by remember { mutableStateOf(false) }
+    var showWalletTopupDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     // Fetch live user data, appointments, and fleet directly from MongoDB
@@ -269,14 +274,15 @@ fun AccountScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = BadgeContainerGreen
+                            color = DeepBurgundyPrimary,
+                            modifier = Modifier.clickable { showWalletTopupDialog = true }
                         ) {
                             Text(
-                                text = "Active",
+                                text = "+ Add Money",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = EmeraldBadgeGreen,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
@@ -757,12 +763,29 @@ fun AccountScreen(
                     color = TextPrimary
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Current Balance: ₹ ${(userProfile?.walletBalance ?: walletData.balance).toInt()}",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = DeepBurgundyPrimary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Current Balance: ₹ ${(userProfile?.walletBalance ?: walletData.balance).toInt()}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DeepBurgundyPrimary
+                    )
+                    Button(
+                        onClick = {
+                            showWalletLedger = false
+                            showWalletTopupDialog = true
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
+                    ) {
+                        Text("+ Add Money", fontSize = 12.sp, color = Color.White)
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (walletData.transactions.isEmpty()) {
@@ -865,6 +888,177 @@ fun AccountScreen(
             }
         )
     }
+
+    // Wallet Top-Up via Razorpay Dialog
+    if (showWalletTopupDialog) {
+        WalletTopupDialog(
+            userEmail = userProfile?.email,
+            userPhone = userProfile?.phone,
+            onDismiss = { showWalletTopupDialog = false },
+            onTopupSuccess = { newBalanceMsg ->
+                showWalletTopupDialog = false
+                Toast.makeText(context, newBalanceMsg, Toast.LENGTH_LONG).show()
+                loadAccountData()
+            }
+        )
+    }
+}
+
+@Composable
+fun WalletTopupDialog(
+    userEmail: String?,
+    userPhone: String?,
+    onDismiss: () -> Unit,
+    onTopupSuccess: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val scope = rememberCoroutineScope()
+    var amountText by remember { mutableStateOf("500") }
+    var isProcessing by remember { mutableStateOf(false) }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isProcessing) onDismiss() },
+        title = { Text("Add Money to GarejX Wallet", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Top up safely via Razorpay (UPI, Cards, NetBanking).",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("500", "1000", "2000", "5000").forEach { preset ->
+                        val selected = amountText == preset
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (selected) DeepBurgundyPrimary else WarmCreamSurfaceVariant,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { amountText = preset; formError = null }
+                        ) {
+                            Text(
+                                text = "₹$preset",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) Color.White else TextPrimary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it.filter { c -> c.isDigit() }.take(5); formError = null },
+                    label = { Text("Amount (₹1 - ₹50,000)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        focusedBorderColor = DeepBurgundyPrimary,
+                        cursorColor = DeepBurgundyPrimary
+                    )
+                )
+                if (formError != null) {
+                    Text(text = formError ?: "", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isProcessing,
+                colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary),
+                onClick = {
+                    val amt = amountText.trim().toDoubleOrNull()
+                    if (amt == null || amt < 1.0 || amt > 50000.0) {
+                        formError = "Enter an amount between ₹1 and ₹50,000."
+                        return@Button
+                    }
+                    if (activity == null) {
+                        formError = "Unable to launch checkout window."
+                        return@Button
+                    }
+                    scope.launch {
+                        isProcessing = true
+                        formError = null
+                        try {
+                            val res = RetrofitClient.apiService.createPaymentOrder(
+                                CreatePaymentOrderRequest(purpose = "WALLET", amount = amt)
+                            )
+                            if (res.isSuccessful && res.body()?.success == true) {
+                                val order = res.body()!!
+                                RazorpayPaymentBridge.startCheckout(
+                                    activity = activity,
+                                    keyId = order.keyId.orEmpty(),
+                                    orderId = order.orderId.orEmpty(),
+                                    amountInPaise = order.amount,
+                                    description = "GarejX Money Wallet Top-up",
+                                    email = userEmail,
+                                    phone = userPhone,
+                                    onSuccess = { rzpOrderId, rzpPaymentId, rzpSig ->
+                                        scope.launch {
+                                            try {
+                                                val vRes = RetrofitClient.apiService.verifyPayment(
+                                                    VerifyPaymentRequest(
+                                                        razorpayOrderId = rzpOrderId,
+                                                        razorpayPaymentId = rzpPaymentId,
+                                                        razorpaySignature = rzpSig,
+                                                        paymentId = order.paymentId
+                                                    )
+                                                )
+                                                if (vRes.isSuccessful && vRes.body()?.success == true) {
+                                                    isProcessing = false
+                                                    onTopupSuccess("₹${amt.toInt()} added to GarejX Wallet!")
+                                                } else {
+                                                    isProcessing = false
+                                                    formError = "Verification failed."
+                                                }
+                                            } catch (e: Exception) {
+                                                isProcessing = false
+                                                formError = e.localizedMessage ?: "Verification error"
+                                            }
+                                        }
+                                    },
+                                    onError = { err ->
+                                        isProcessing = false
+                                        formError = err
+                                    }
+                                )
+                            } else {
+                                isProcessing = false
+                                val err = try {
+                                    val s = res.errorBody()?.string()
+                                    if (!s.isNullOrEmpty()) JSONObject(s).optString("message", "Unable to start top-up") else "Unable to start top-up"
+                                } catch (_: Exception) {
+                                    "Unable to start top-up"
+                                }
+                                formError = err
+                            }
+                        } catch (e: Exception) {
+                            isProcessing = false
+                            formError = e.localizedMessage ?: "Network error"
+                        }
+                    }
+                }
+            ) {
+                Text(if (isProcessing) "Processing..." else "Pay via Razorpay", color = Color.White)
+            }
+        },
+        dismissButton = {
+            if (!isProcessing) {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        }
+    )
 }
 
 @Composable

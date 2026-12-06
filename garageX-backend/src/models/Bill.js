@@ -23,7 +23,7 @@ const billSchema = new mongoose.Schema(
     discount: { type: Number, default: 0, min: 0 },
     grandTotal: { type: Number, default: 0, min: 0 },
     paymentStatus: { type: String, enum: ["PENDING", "PAID"], default: "PENDING" },
-    paymentMethod: { type: String, enum: ["CASH", "UPI", "CARD", "OTHER"], default: "CASH" }
+    paymentMethod: { type: String, enum: ["CASH", "UPI", "CARD", "RAZORPAY", "WALLET", "OTHER"], default: "CASH" }
   },
   { timestamps: true }
 );

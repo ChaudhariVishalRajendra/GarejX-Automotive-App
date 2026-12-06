@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -67,9 +68,20 @@ dependencies {
     // Image loading with Coil
     implementation(libs.coil.compose)
 
+    // Firebase Phone Auth & Razorpay Checkout
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.razorpay.checkout)
+
     // Testing & Debug
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+configurations.all {
+    resolutionStrategy {
+        force("com.razorpay:standard-core:1.6.56")
+    }
 }

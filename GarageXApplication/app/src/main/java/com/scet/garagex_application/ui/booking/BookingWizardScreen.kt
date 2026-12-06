@@ -47,6 +47,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import com.scet.garagex_application.ui.utils.FormValidators
+import com.scet.garagex_application.ui.utils.findActivity
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.dto.ServiceDto
 import com.scet.garagex_application.data.remote.dto.VehicleDto
 import com.scet.garagex_application.ui.components.LicensePlateBadge
@@ -252,7 +254,13 @@ fun BookingWizardScreen(
                         service = uiState.selectedService,
                         date = uiState.formattedDate,
                         problemDescription = uiState.problemDescription,
-                        onProblemChange = { viewModel.onProblemDescriptionChange(it) }
+                        isSubmitting = uiState.isSubmitting,
+                        onProblemChange = { viewModel.onProblemDescriptionChange(it) },
+                        onPayOnline = {
+                            val act = context.findActivity()
+                            if (act != null) viewModel.submitPaidBookingWithRazorpay(act)
+                        },
+                        onPayWithWallet = { viewModel.submitBookingWithWallet(context) }
                     )
                 }
             }
@@ -624,7 +632,10 @@ fun Step4ConfirmBooking(
     service: ServiceDto?,
     date: String,
     problemDescription: String,
-    onProblemChange: (String) -> Unit
+    isSubmitting: Boolean = false,
+    onProblemChange: (String) -> Unit,
+    onPayOnline: () -> Unit = {},
+    onPayWithWallet: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
     LazyColumn(
@@ -746,6 +757,47 @@ fun Step4ConfirmBooking(
                     cursorColor = DeepBurgundy
                 )
             )
+        }
+
+        item {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Instant Online Payment (Optional)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = DeepBurgundy
+                    )
+                    Text(
+                        text = "Pre-pay now via Razorpay or GarejX Wallet for instant priority bay confirmation, or tap 'Confirm Booking' below to pay at the workshop.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSageGrey
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onPayOnline,
+                            enabled = !isSubmitting,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
+                        ) {
+                            Text("Pay Razorpay", fontSize = 12.sp, color = WarmCreamBeige)
+                        }
+                        OutlinedButton(
+                            onClick = onPayWithWallet,
+                            enabled = !isSubmitting,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Pay Wallet", fontSize = 12.sp, color = DeepBurgundy)
+                        }
+                    }
+                }
+            }
         }
     }
 }

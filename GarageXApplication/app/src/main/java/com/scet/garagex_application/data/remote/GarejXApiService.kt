@@ -33,6 +33,15 @@ import com.scet.garagex_application.data.remote.dto.SosResponse
 import com.scet.garagex_application.data.remote.dto.ApplyPartnerRequest
 import com.scet.garagex_application.data.remote.dto.PartnerResponse
 import com.scet.garagex_application.data.remote.dto.UpdateActiveVehicleRequest
+import com.scet.garagex_application.data.remote.dto.SendOtpRequest
+import com.scet.garagex_application.data.remote.dto.VerifyOtpRequest
+import com.scet.garagex_application.data.remote.dto.FirebasePhoneLoginRequest
+import com.scet.garagex_application.data.remote.dto.PaymentConfigResponse
+import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
+import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderResponse
+import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
+import com.scet.garagex_application.data.remote.dto.VerifyPaymentResponse
+import com.scet.garagex_application.data.remote.dto.WalletPayRequest
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -61,6 +70,21 @@ interface GarejXApiService {
     @POST("auth/login")
     suspend fun login(
         @Body request: LoginRequest
+    ): Response<AuthResponse>
+
+    @POST("auth/otp/send")
+    suspend fun sendEmailOtp(
+        @Body request: SendOtpRequest
+    ): Response<ApiResponse>
+
+    @POST("auth/otp/verify")
+    suspend fun verifyEmailOtp(
+        @Body request: VerifyOtpRequest
+    ): Response<AuthResponse>
+
+    @POST("auth/firebase-phone")
+    suspend fun firebasePhoneLogin(
+        @Body request: FirebasePhoneLoginRequest
     ): Response<AuthResponse>
 
     @POST("auth/register")
@@ -208,4 +232,26 @@ interface GarejXApiService {
     suspend fun updateActiveVehicle(
         @Body request: UpdateActiveVehicleRequest
     ): Response<ApiResponse>
+
+    // =========================================================================
+    // 9. Payments & Razorpay Verification Endpoints (/api/payments)
+    // =========================================================================
+
+    @GET("payments/config")
+    suspend fun getPaymentConfig(): Response<PaymentConfigResponse>
+
+    @POST("payments/create-order")
+    suspend fun createPaymentOrder(
+        @Body request: CreatePaymentOrderRequest
+    ): Response<CreatePaymentOrderResponse>
+
+    @POST("payments/verify")
+    suspend fun verifyPayment(
+        @Body request: VerifyPaymentRequest
+    ): Response<VerifyPaymentResponse>
+
+    @POST("payments/wallet-pay")
+    suspend fun payWithWallet(
+        @Body request: WalletPayRequest
+    ): Response<VerifyPaymentResponse>
 }

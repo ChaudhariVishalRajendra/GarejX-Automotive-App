@@ -44,20 +44,21 @@ import com.scet.garagex_application.ui.sos.SosRoadsideScreen
 import com.scet.garagex_application.data.remote.dto.BrandDto
 import com.scet.garagex_application.data.remote.dto.VehicleModelDto
 
+import com.razorpay.Checkout
+import com.razorpay.PaymentData
+import com.razorpay.PaymentResultWithDataListener
+import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
+
 /**
  * MainActivity is the single entry-point Activity for the GarejX application.
- *
- * Why Single-Activity Architecture:
- * In modern Jetpack Compose development, we use a single Activity and let
- * Navigation Compose swap the screens (Composables). This is faster, avoids
- * heavyweight Activity lifecycle bugs, and makes animations seamless.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
-        // Initialize Retrofit with Application context
+
+        // Initialize Retrofit & preload Razorpay Checkout
         com.scet.garagex_application.data.remote.RetrofitClient.initialize(applicationContext)
+        Checkout.preload(applicationContext)
 
         // Android 14/15 modern edge-to-edge system bar integration
         enableEdgeToEdge()
@@ -67,6 +68,14 @@ class MainActivity : ComponentActivity() {
                 GarejXAppNavigation()
             }
         }
+    }
+
+    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
+        RazorpayPaymentBridge.handlePaymentSuccess(razorpayPaymentId, paymentData)
+    }
+
+    override fun onPaymentError(code: Int, response: String?, paymentData: PaymentData?) {
+        RazorpayPaymentBridge.handlePaymentError(code, response)
     }
 }
 

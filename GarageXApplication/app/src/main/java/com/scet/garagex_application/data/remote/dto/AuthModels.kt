@@ -23,6 +23,27 @@ data class LoginRequest(
     val password: String
 )
 
+data class SendOtpRequest(
+    @SerializedName("email")
+    val email: String
+)
+
+data class VerifyOtpRequest(
+    @SerializedName("email")
+    val email: String,
+
+    @SerializedName("otp")
+    val otp: String
+)
+
+data class FirebasePhoneLoginRequest(
+    @SerializedName("idToken")
+    val idToken: String,
+
+    @SerializedName("name")
+    val name: String? = null
+)
+
 /**
  * Payload sent to POST /api/auth/register
  */
