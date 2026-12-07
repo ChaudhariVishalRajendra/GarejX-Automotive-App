@@ -66,7 +66,6 @@ fun SuperAppHomeScreen(
     var myVehicles by remember { mutableStateOf<List<VehicleDto>>(emptyList()) }
     var activeVehicle by remember { mutableStateOf<VehicleDto?>(null) }
     var showCarPickerSheet by remember { mutableStateOf(false) }
-    var showLogoutDialog by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
 
     fun refreshDashboard() {
@@ -215,19 +214,6 @@ fun SuperAppHomeScreen(
                         )
                     }
                 }
-
-                // Instant Header Logout Icon Button
-                IconButton(
-                    onClick = { showLogoutDialog = true },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Logout,
-                        contentDescription = "Log Out",
-                        tint = Color(0xFFC62828),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
         },
         containerColor = WarmCreamBackground
@@ -333,7 +319,7 @@ fun SuperAppHomeScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "No vehicles registered in your fleet yet.",
+                                text = "No vehicles added to your garage yet.",
                                 fontSize = 13.sp,
                                 color = TextSecondary
                             )
@@ -465,7 +451,7 @@ fun SuperAppHomeScreen(
                 ) {
                     Icon(imageVector = Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "+ Add New Vehicle Wizard", fontWeight = FontWeight.Bold)
+                    Text(text = "+ Add New Vehicle", fontWeight = FontWeight.Bold)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -478,51 +464,10 @@ fun SuperAppHomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text(text = "Manage All Fleet Vehicles", color = TextSecondary)
+                    Text(text = "Manage My Vehicles", color = TextSecondary)
                 }
             }
         }
-    }
-
-    // Instant Log Out Confirmation Dialog
-    if (showLogoutDialog) {
-        val tokenManager = remember { TokenManager(context.applicationContext) }
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = {
-                Text(
-                    text = "Log Out from GarejX?",
-                    fontWeight = FontWeight.Bold,
-                    color = DeepBurgundyPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = "Are you sure you want to end your active session? You will need to log in again.",
-                    color = TextPrimary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showLogoutDialog = false
-                        coroutineScope.launch {
-                            tokenManager.clearSession()
-                            onLogout()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
-                ) {
-                    Text("Log Out", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }) {
-                    Text("Cancel", color = TextSecondary)
-                }
-            },
-            containerColor = Color.White
-        )
     }
 }
 

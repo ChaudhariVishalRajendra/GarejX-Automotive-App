@@ -348,7 +348,7 @@ fun VehicleCardItem(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "ACTIVE FLEET CAR",
+                                text = "ACTIVE VEHICLE",
                                 color = androidx.compose.ui.graphics.Color.White,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold

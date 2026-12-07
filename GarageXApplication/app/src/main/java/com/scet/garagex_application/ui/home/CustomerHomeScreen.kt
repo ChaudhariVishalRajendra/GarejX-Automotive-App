@@ -159,7 +159,7 @@ fun CustomerHomeScreen(
 
                 // Navigation Items
                 NavigationDrawerItem(
-                    label = { Text("My Vehicle Fleet") },
+                    label = { Text("My Vehicles") },
                     icon = { Icon(Icons.Default.DirectionsCar, null, tint = DeepBurgundy) },
                     selected = false,
                     onClick = {
@@ -238,20 +238,6 @@ fun CustomerHomeScreen(
                     },
                     colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = WarmCreamBeige)
                 )
-
-                NavigationDrawerItem(
-                    label = { Text("Logout", color = MaterialTheme.colorScheme.error) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, null, tint = MaterialTheme.colorScheme.error) },
-                    selected = false,
-                    onClick = {
-                        scope.launch {
-                            drawerState.close()
-                            tokenManager.clearSession()
-                            onLogout()
-                        }
-                    },
-                    colors = NavigationDrawerItemDefaults.colors(unselectedContainerColor = WarmCreamBeige)
-                )
             }
         }
     ) {
@@ -270,20 +256,6 @@ fun CustomerHomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Menu,
                                 contentDescription = "Menu",
-                                tint = WarmCreamBeige
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = {
-                            scope.launch {
-                                tokenManager.clearSession()
-                                onLogout()
-                            }
-                        }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Logout",
                                 tint = WarmCreamBeige
                             )
                         }
@@ -395,7 +367,7 @@ fun CustomerHomeScreen(
                 // 3. Action Cards
                 item {
                     DashboardNavCard(
-                        title = "My Vehicle Fleet",
+                        title = "My Vehicles",
                         subtitle = "Manage registered cars, bikes & HSRP plates",
                         icon = Icons.Default.DirectionsCar,
                         onClick = onNavigateToVehicles

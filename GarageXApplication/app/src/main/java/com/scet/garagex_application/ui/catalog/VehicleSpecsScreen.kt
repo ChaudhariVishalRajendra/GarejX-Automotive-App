@@ -294,7 +294,7 @@ fun VehicleSpecsScreen(
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
                 } else {
                     Text(
-                        text = "Save Vehicle to Fleet",
+                        text = "Save Vehicle",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White

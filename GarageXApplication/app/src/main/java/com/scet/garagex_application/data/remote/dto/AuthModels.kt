@@ -25,7 +25,10 @@ data class LoginRequest(
 
 data class SendOtpRequest(
     @SerializedName("email")
-    val email: String
+    val email: String,
+
+    @SerializedName("purpose")
+    val purpose: String? = null
 )
 
 data class VerifyOtpRequest(
@@ -33,7 +36,13 @@ data class VerifyOtpRequest(
     val email: String,
 
     @SerializedName("otp")
-    val otp: String
+    val otp: String,
+
+    @SerializedName("name")
+    val name: String? = null,
+
+    @SerializedName("phone")
+    val phone: String? = null
 )
 
 data class FirebasePhoneLoginRequest(

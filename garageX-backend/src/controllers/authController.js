@@ -103,7 +103,7 @@ async function login(req, res) {
 
 async function sendEmailOtp(req, res) {
   try {
-    const { email } = req.body;
+    const { email, purpose = "LOGIN" } = req.body;
     if (!isValidEmail(email)) {
       return res.status(400).json({ success: false, message: "Please enter a valid email address" });
     }
@@ -116,7 +116,11 @@ async function sendEmailOtp(req, res) {
     }
 
     const user = await User.findOne({ email: cleanEmail });
-    if (!user) {
+    if (purpose === "REGISTER") {
+      if (user) {
+        return res.status(409).json({ success: false, message: "Email already registered. Please sign in instead." });
+      }
+    } else if (!user) {
       return res.status(404).json({ success: false, message: "No account found with this email. Please register first." });
     }
 
@@ -130,7 +134,7 @@ async function sendEmailOtp(req, res) {
       { upsert: true, new: true }
     );
 
-    await sendOtpEmail({ toEmail: cleanEmail, otp, recipientName: user.name });
+    await sendOtpEmail({ toEmail: cleanEmail, otp, recipientName: user?.name || "GarejX Member" });
     res.json({ success: true, message: `6-digit OTP sent to ${cleanEmail}` });
   } catch (error) {
     if (error.code === "SMTP_NOT_CONFIGURED") {
@@ -142,7 +146,7 @@ async function sendEmailOtp(req, res) {
 
 async function verifyEmailOtp(req, res) {
   try {
-    const { email, otp } = req.body;
+    const { email, otp, name, phone } = req.body;
     if (!isValidEmail(email) || typeof otp !== "string" || !/^\d{6}$/.test(otp.trim())) {
       return res.status(400).json({ success: false, message: "Valid email and 6-digit OTP are required" });
     }
@@ -164,13 +168,35 @@ async function verifyEmailOtp(req, res) {
       return res.status(401).json({ success: false, message: "Invalid OTP code" });
     }
 
-    const user = await User.findOne({ email: cleanEmail });
+    let user = await User.findOne({ email: cleanEmail });
+    let isNewRegistration = false;
+
     if (!user) {
-      return res.status(404).json({ success: false, message: "User account not found" });
+      if (!isNonEmptyString(name, 2, 100)) {
+        return res.status(400).json({ success: false, message: "Full name (at least 2 characters) is required to register" });
+      }
+      if (!isValidIndianPhone(phone)) {
+        return res.status(400).json({ success: false, message: "Valid 10-digit Indian phone number is required to register" });
+      }
+      const randomPass = await bcrypt.hash(crypto.randomBytes(16).toString("hex"), 10);
+      user = await User.create({
+        name: name.trim(),
+        email: cleanEmail,
+        phone: phone.trim(),
+        password: randomPass,
+        role: "USER",
+        walletBalance: 1500
+      });
+      isNewRegistration = true;
     }
 
     await record.deleteOne();
-    res.json({ success: true, message: "OTP login successful", user: userResponse(user), token: generateToken(user) });
+    res.status(isNewRegistration ? 201 : 200).json({
+      success: true,
+      message: isNewRegistration ? "Registration & OTP verification successful" : "OTP login successful",
+      user: userResponse(user),
+      token: generateToken(user)
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

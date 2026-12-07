@@ -168,31 +168,6 @@ fun AccountScreen(
                         }
                     }
                 }
-
-                // Instant Header Log Out Button
-                FilledTonalButton(
-                    onClick = { showLogoutDialog = true },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = Color(0xFFFFEBEE),
-                        contentColor = Color(0xFFC62828)
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Logout,
-                        contentDescription = "Log Out",
-                        modifier = Modifier.size(16.dp),
-                        tint = Color(0xFFC62828)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Log Out",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFC62828)
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -541,7 +516,7 @@ fun AccountScreen(
                 ProfileInfoRow(label = "Phone Number", value = userProfile?.phone ?: "Not set")
                 ProfileInfoRow(label = "Location / Address", value = userProfile?.address?.ifBlank { "Surat, Gujarat, India" } ?: "Surat, Gujarat, India")
                 ProfileInfoRow(label = "Miles Membership", value = if (userProfile?.isClubMember == true) "Active (Annual)" else "Standard Member")
-                ProfileInfoRow(label = "Vehicles in Fleet", value = "$vehicleCount Registered")
+                ProfileInfoRow(label = "My Vehicles", value = "$vehicleCount Registered")
                 ProfileInfoRow(label = "Total Bookings", value = "$orderCount Completed/Active")
 
                 Spacer(modifier = Modifier.height(24.dp))
