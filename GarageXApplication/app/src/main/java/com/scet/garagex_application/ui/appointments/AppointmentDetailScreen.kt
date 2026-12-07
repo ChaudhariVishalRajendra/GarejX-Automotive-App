@@ -245,6 +245,14 @@ fun AppointmentDetailScreen(
                                             fontWeight = FontWeight.Bold,
                                             color = DeepBurgundy
                                         )
+                                        if (!appt.mechanic.phone.isNullOrBlank()) {
+                                            Text(
+                                                text = "Contact: ${appt.mechanic.phone}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = DeepBurgundy
+                                            )
+                                        }
                                     }
                                 }
 

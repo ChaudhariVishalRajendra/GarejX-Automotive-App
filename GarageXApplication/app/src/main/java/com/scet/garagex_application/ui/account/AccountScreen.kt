@@ -117,6 +117,7 @@ fun AccountScreen(
     val scrollState = rememberScrollState()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = WarmCreamBackground
     ) { innerPadding ->
         Column(

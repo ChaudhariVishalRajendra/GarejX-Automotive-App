@@ -280,8 +280,9 @@ fun AppointmentItemCard(
             )
 
             if (!appointment.mechanic?.name.isNullOrBlank()) {
+                val phoneSuffix = if (!appointment.mechanic?.phone.isNullOrBlank()) " (${appointment.mechanic?.phone})" else ""
                 Text(
-                    text = "Mechanic: ${appointment.mechanic?.name}",
+                    text = "Mechanic: ${appointment.mechanic?.name}$phoneSuffix",
                     style = MaterialTheme.typography.bodySmall,
                     color = DeepBurgundy
                 )

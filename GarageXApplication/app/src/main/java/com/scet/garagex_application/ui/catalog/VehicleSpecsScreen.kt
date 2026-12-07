@@ -20,13 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.BrandDto
 import com.scet.garagex_application.data.remote.dto.CreateVehicleRequest
@@ -90,29 +88,14 @@ fun VehicleSpecsScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                AsyncImage(
-                    model = model.imageUrl,
-                    contentDescription = model.name,
-                    modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .height(140.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-
             Text(
                 text = "${brand.name} ${model.name}",
-                fontSize = 16.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(top = 8.dp)
                     .wrapContentWidth(Alignment.CenterHorizontally)
             )
 

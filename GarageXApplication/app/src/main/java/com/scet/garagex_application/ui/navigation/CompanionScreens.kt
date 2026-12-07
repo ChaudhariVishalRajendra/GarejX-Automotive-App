@@ -40,9 +40,11 @@ fun HelpScreen() {
     val context = LocalContext.current
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text("Help & Support", fontWeight = FontWeight.Bold, color = DeepBurgundyPrimary) },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         },
@@ -178,6 +180,7 @@ fun GoStoreScreen() {
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -186,6 +189,7 @@ fun GoStoreScreen() {
                         Text("100% Genuine Auto Parts & Care", fontSize = 11.sp, color = TextSecondary)
                     }
                 },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         },

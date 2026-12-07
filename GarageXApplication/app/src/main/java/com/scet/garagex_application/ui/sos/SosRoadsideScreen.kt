@@ -47,6 +47,7 @@ fun SosRoadsideScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -57,6 +58,7 @@ fun SosRoadsideScreen(
                         color = Color.White
                     )
                 },
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
