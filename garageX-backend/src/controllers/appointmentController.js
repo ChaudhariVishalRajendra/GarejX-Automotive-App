@@ -4,6 +4,7 @@ const Vehicle = require("../models/Vehicle");
 const Service = require("../models/Service");
 const User = require("../models/User");
 const { isValidObjectId, isStartOfTodayOrLater, toFiniteNumber } = require("../utils/validators");
+const { createNotification } = require("../utils/notify");
 
 const populate = [
   { path: "customer", select: "name email phone" },
@@ -75,6 +76,13 @@ async function createAppointment(req, res) {
     });
 
     await appointment.populate(populate);
+    await createNotification({
+      userId: req.user._id,
+      title: "Booking Requested",
+      message: `Your ${serviceData.name} booking for ${vehicleData.vehicleNumber} has been received.`,
+      type: "BOOKING",
+      referenceId: appointment._id
+    });
     res.status(201).json({ success: true, message: "Appointment created", appointment });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -172,12 +180,34 @@ async function updateAppointment(req, res) {
     appointment.mechanicNotes = req.body.mechanicNotes.trim();
   }
 
+  const previousStatus = appointment.status;
   if (req.body.status !== undefined && allowedFields.includes("status")) {
     appointment.status = req.body.status;
   }
 
   await appointment.save();
   await appointment.populate(populate);
+
+  if (appointment.status !== previousStatus) {
+    const vehicleLabel = appointment.vehicle?.vehicleNumber || "your vehicle";
+    const serviceLabel = appointment.service?.name || "service";
+    const statusMessages = {
+      CONFIRMED: `Your ${serviceLabel} booking for ${vehicleLabel} is confirmed.`,
+      ASSIGNED: `A workshop technician has been assigned for ${vehicleLabel}.`,
+      IN_PROGRESS: `Mechanic has started working on ${vehicleLabel}.`,
+      COMPLETED: `${serviceLabel} for ${vehicleLabel} is completed! Check Bills for your invoice.`,
+      CANCELLED: `Your ${serviceLabel} booking for ${vehicleLabel} was cancelled.`,
+      REJECTED: `Your ${serviceLabel} booking for ${vehicleLabel} could not be accepted.`
+    };
+    await createNotification({
+      userId: appointment.customer?._id || appointment.customer,
+      title: `Service ${appointment.status.replace("_", " ")}`,
+      message: statusMessages[appointment.status] || `Status updated to ${appointment.status} for ${vehicleLabel}.`,
+      type: "BOOKING",
+      referenceId: appointment._id
+    });
+  }
+
   res.json({ success: true, message: "Appointment updated", appointment });
 }
 
@@ -199,6 +229,25 @@ async function assignMechanic(req, res) {
   existing.status = "ASSIGNED";
   await existing.save();
   await existing.populate(populate);
+
+  const vehicleLabel = existing.vehicle?.vehicleNumber || "vehicle";
+  const serviceLabel = existing.service?.name || "Service";
+  await Promise.all([
+    createNotification({
+      userId: existing.customer?._id || existing.customer,
+      title: "Technician Assigned",
+      message: `${mechanic.name} has been assigned to your ${serviceLabel} (${vehicleLabel}).`,
+      type: "BOOKING",
+      referenceId: existing._id
+    }),
+    createNotification({
+      userId: mechanicId,
+      title: "New Workshop Job Assigned",
+      message: `${serviceLabel} for ${vehicleLabel} has been assigned to your bay.`,
+      type: "JOB",
+      referenceId: existing._id
+    })
+  ]);
 
   res.json({ success: true, message: "Mechanic assigned", appointment: existing });
 }
@@ -222,6 +271,13 @@ async function cancelAppointment(req, res) {
   appointment.status = "CANCELLED";
   await appointment.save();
   await appointment.populate(populate);
+  await createNotification({
+    userId: appointment.customer?._id || appointment.customer,
+    title: "Booking Cancelled",
+    message: `Your booking for ${appointment.vehicle?.vehicleNumber || "your vehicle"} has been cancelled.`,
+    type: "BOOKING",
+    referenceId: appointment._id
+  });
   res.json({ success: true, message: "Appointment cancelled", appointment });
 }
 

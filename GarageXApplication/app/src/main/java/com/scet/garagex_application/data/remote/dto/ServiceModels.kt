@@ -2,14 +2,6 @@ package com.scet.garagex_application.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// =========================================================================
-// Service Data Transfer Objects (DTOs)
-// Represents repair packages offered by the garage (/api/services)
-// =========================================================================
-
-/**
- * Individual Service item returned by GET /api/services
- */
 data class ServiceDto(
     @SerializedName("_id")
     val id: String?,
@@ -24,10 +16,10 @@ data class ServiceDto(
     val price: Double,
 
     @SerializedName("duration")
-    val duration: String?, // e.g. "90 mins" or "2 hours"
+    val duration: String?,
 
     @SerializedName("category")
-    val category: String?, // e.g. "PERIODIC_MAINTENANCE", "BRAKES", "AC"
+    val category: String?,
 
     @SerializedName("isActive")
     val isActive: Boolean? = true
@@ -35,9 +27,6 @@ data class ServiceDto(
     fun getEffectiveId(): String = id ?: ""
 }
 
-/**
- * Response for GET /api/services
- */
 data class ServicesResponse(
     @SerializedName("success")
     val success: Boolean,
@@ -49,9 +38,6 @@ data class ServicesResponse(
     val services: List<ServiceDto>
 )
 
-/**
- * Response for single service: GET /api/services/:id
- */
 data class ServiceResponse(
     @SerializedName("success")
     val success: Boolean,

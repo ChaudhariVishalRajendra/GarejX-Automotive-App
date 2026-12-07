@@ -1,7 +1,11 @@
 package com.scet.garagex_application.ui.account
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +38,8 @@ import com.scet.garagex_application.data.remote.dto.UserDto
 import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
 import com.scet.garagex_application.data.remote.dto.WalletResponse
 import com.scet.garagex_application.ui.components.drawVerticalScrollbar
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
+import com.scet.garagex_application.ui.notifications.NotificationSyncScheduler
 import com.scet.garagex_application.ui.theme.*
 import com.scet.garagex_application.ui.utils.FormValidators
 import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
@@ -41,15 +47,6 @@ import com.scet.garagex_application.ui.utils.findActivity
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/**
- * Screenshot 5: Dynamic Account Hub & GarejX Money Screen
- * Completely connected to Database & Login Credentials:
- * - Real User Name, Phone & Email loaded from DB (/api/auth/me)
- * - Real Order History count loaded from DB (/api/appointments)
- * - Real Vehicle count loaded from DB (/api/vehicles)
- * - Real GarejX Money balance & transaction ledger (/api/wallet)
- * - Interactive Profile, Preferences, and Refer & Earn sheets
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(
@@ -66,10 +63,13 @@ fun AccountScreen(
     var orderCount by remember { mutableIntStateOf(0) }
     var vehicleCount by remember { mutableIntStateOf(0) }
     var walletData by remember { mutableStateOf(WalletResponse(success = true, balance = 1500.0)) }
-    var notificationsEnabled by remember { mutableStateOf(true) }
+    val notificationsEnabled by tokenManager.isNotificationsEnabled().collectAsState(initial = true)
     var isLoading by remember { mutableStateOf(true) }
 
-    // Dialog & Sheet States
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
     var showProfileSheet by remember { mutableStateOf(false) }
     var showPreferencesSheet by remember { mutableStateOf(false) }
     var showReferSheet by remember { mutableStateOf(false) }
@@ -78,36 +78,32 @@ fun AccountScreen(
     var showWalletTopupDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    // Fetch live user data, appointments, and fleet directly from MongoDB
     fun loadAccountData() {
         coroutineScope.launch {
             try {
                 isLoading = true
-                // 1. Fetch live user profile
+
                 val profileRes = RetrofitClient.apiService.getProfile()
                 if (profileRes.isSuccessful && profileRes.body()?.user != null) {
                     userProfile = profileRes.body()!!.user
                 }
 
-                // 2. Fetch live appointments to count actual orders
                 val apptRes = RetrofitClient.apiService.getAppointments()
                 if (apptRes.isSuccessful && apptRes.body()?.appointments != null) {
                     orderCount = apptRes.body()!!.appointments.size
                 }
 
-                // 3. Fetch user vehicles count
                 val vehRes = RetrofitClient.apiService.getVehicles()
                 if (vehRes.isSuccessful && vehRes.body()?.vehicles != null) {
                     vehicleCount = vehRes.body()!!.vehicles.size
                 }
 
-                // 4. Fetch wallet balance
                 val walletRes = RetrofitClient.apiService.getWallet()
                 if (walletRes.isSuccessful && walletRes.body()?.success == true) {
                     walletData = walletRes.body()!!
                 }
             } catch (e: Exception) {
-                // Keep loaded state
+
             } finally {
                 isLoading = false
             }
@@ -131,7 +127,7 @@ fun AccountScreen(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 24.dp)
         ) {
-            // Dynamic Header: Real user name and phone from DB with Instant Top Logout Button
+
             val displayName = userProfile?.name?.ifBlank { "Customer" } ?: "Customer"
             val rawPhone = userProfile?.phone?.ifBlank { "9313611641" } ?: "9313611641"
             val formattedPhone = if (rawPhone.startsWith("+91")) rawPhone else "+91 $rawPhone"
@@ -172,7 +168,6 @@ fun AccountScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 3 Circular Quick Access Items with Live DB Badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround
@@ -198,7 +193,6 @@ fun AccountScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // GarejX Money Card (Connected to DB Wallet / userProfile)
             val currentBalance = userProfile?.walletBalance ?: walletData.balance
             Card(
                 modifier = Modifier
@@ -216,7 +210,7 @@ fun AccountScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Golden Coin Medallion
+
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -273,7 +267,6 @@ fun AccountScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Miles Club Card (Matches user.isClubMember in DB)
             val isMember = userProfile?.isClubMember == true
             Card(
                 modifier = Modifier
@@ -346,7 +339,6 @@ fun AccountScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Dynamic Account Settings List
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -354,7 +346,7 @@ fun AccountScreen(
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // 1. Profile item (Shows real user data)
+
                     val profileBadge = if (!userProfile?.name.isNullOrBlank() && !userProfile?.phone.isNullOrBlank()) "Verified" else "Incomplete"
                     val profileBadgeColor = if (profileBadge == "Verified") EmeraldBadgeGreen else Color(0xFFD32F2F)
                     val profileBadgeBg = if (profileBadge == "Verified") BadgeContainerGreen else Color(0xFFFFEBEE)
@@ -369,7 +361,6 @@ fun AccountScreen(
                     )
                     HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
 
-                    // 2. Set Preferences item
                     AccountListItem(
                         icon = Icons.Default.Tune,
                         title = "Set Preferences",
@@ -377,7 +368,6 @@ fun AccountScreen(
                     )
                     HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
 
-                    // 3. Refer and Earn item
                     AccountListItem(
                         icon = Icons.Default.CardGiftcard,
                         title = "Refer and Earn",
@@ -388,7 +378,6 @@ fun AccountScreen(
                     )
                     HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
 
-                    // 4. Register as Partner item
                     AccountListItem(
                         icon = Icons.Default.Handshake,
                         title = "Register as Partner",
@@ -396,7 +385,6 @@ fun AccountScreen(
                     )
                     HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
 
-                    // 5. App Notifications Switch
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -421,7 +409,23 @@ fun AccountScreen(
                         }
                         Switch(
                             checked = notificationsEnabled,
-                            onCheckedChange = { notificationsEnabled = it },
+                            onCheckedChange = { enabled ->
+                                coroutineScope.launch {
+                                    tokenManager.setNotificationsEnabled(enabled)
+                                    if (enabled) {
+                                        NotificationSyncScheduler.schedule(context)
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !GarejXNotificationHelper.hasNotificationPermission(context)
+                                        ) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                        Toast.makeText(context, "App notifications enabled", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        NotificationSyncScheduler.cancel(context)
+                                        Toast.makeText(context, "App notifications turned off", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = DeepBurgundyPrimary
@@ -433,7 +437,6 @@ fun AccountScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Prominent Full-Width Bottom Logout Button
             Button(
                 onClick = { showLogoutDialog = true },
                 modifier = Modifier
@@ -455,14 +458,10 @@ fun AccountScreen(
                 )
             }
 
-            // Bottom Spacer for unobstructed navigation bar clearance
             Spacer(modifier = Modifier.height(100.dp))
         }
     }
 
-    // --- Interactive Modal Sheets & Dialogs ---
-
-    // 1. Profile Details Sheet (Matches DB values)
     if (showProfileSheet) {
         ModalBottomSheet(
             onDismissRequest = { showProfileSheet = false },
@@ -532,7 +531,6 @@ fun AccountScreen(
         }
     }
 
-    // 2. Set Preferences Sheet
     if (showPreferencesSheet) {
         var preferredFuel by remember { mutableStateOf("PETROL") }
         var whatsappUpdates by remember { mutableStateOf(true) }
@@ -623,7 +621,6 @@ fun AccountScreen(
         }
     }
 
-    // 3. Refer & Earn Sheet
     if (showReferSheet) {
         val referralCode = "GX-" + (userProfile?.getEffectiveId()?.takeLast(4)?.uppercase() ?: "PRO1")
         ModalBottomSheet(
@@ -711,7 +708,6 @@ fun AccountScreen(
         }
     }
 
-    // 4. Partner Registration Dialog
     if (showPartnerDialog) {
         PartnerOnboardingDialog(
             initialName = userProfile?.name ?: "",
@@ -720,7 +716,6 @@ fun AccountScreen(
         )
     }
 
-    // 5. Wallet Ledger Sheet
     if (showWalletLedger) {
         ModalBottomSheet(
             onDismissRequest = { showWalletLedger = false },
@@ -836,7 +831,6 @@ fun AccountScreen(
         }
     }
 
-    // 6. Logout Confirmation Dialog
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
@@ -864,7 +858,6 @@ fun AccountScreen(
         )
     }
 
-    // Wallet Top-Up via Razorpay Dialog
     if (showWalletTopupDialog) {
         WalletTopupDialog(
             userEmail = userProfile?.email,
@@ -992,6 +985,7 @@ fun WalletTopupDialog(
                                                 )
                                                 if (vRes.isSuccessful && vRes.body()?.success == true) {
                                                     isProcessing = false
+                                                    GarejXNotificationHelper.syncAndNotify(context)
                                                     onTopupSuccess("₹${amt.toInt()} added to GarejX Wallet!")
                                                 } else {
                                                     isProcessing = false

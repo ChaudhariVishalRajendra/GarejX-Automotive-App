@@ -20,14 +20,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-/**
- * RetrofitClient creates and provides a configured Retrofit instance.
- *
- * Why we use Interceptors:
- * 1. Logging Interceptor: Prints JSON request and response bodies in Logcat so we can debug.
- * 2. Auth Interceptor: Automatically injects "Authorization: Bearer <token>" into headers.
- * 3. Dynamic Base URL Interceptor: Allows the user to switch backend IP address from the app!
- */
 object RetrofitClient {
 
     @Volatile
@@ -78,9 +70,6 @@ object RetrofitClient {
             .create()
     }
 
-    /**
-     * Globally accessible property for screens and viewmodels
-     */
     val apiService: GarejXApiService
         get() {
             return apiServiceInstance ?: synchronized(this) {
@@ -96,16 +85,13 @@ object RetrofitClient {
             }
         }
 
-    /**
-     * Returns the singleton GarejXApiService instance.
-     */
     fun getApiService(context: Context): GarejXApiService {
         return apiServiceInstance ?: synchronized(this) {
             val tokenManager = TokenManager(context.applicationContext)
             globalTokenManager = tokenManager
             val client = buildOkHttpClient(tokenManager)
             val retrofit = Retrofit.Builder()
-                // Default base URL fallback
+
                 .baseUrl(TokenManager.DEFAULT_BASE_URL)
                 .client(client)
                 .addConverterFactory(GsonConverterFactory.create(resilientGson))
@@ -122,13 +108,11 @@ object RetrofitClient {
             level = HttpLoggingInterceptor.Level.BODY
         }
 
-        // Interceptor that dynamically swaps the host/port if a custom URL is configured,
-        // and injects the JWT token header if one exists.
         val dynamicAndAuthInterceptor = Interceptor { chain ->
             var request = chain.request()
 
             if (tokenManager != null) {
-                // 1. Check if user configured a custom server URL in DataStore
+
                 val activeBaseUrl = runBlocking {
                     tokenManager.getServerUrl().first()
                 }
@@ -142,7 +126,6 @@ object RetrofitClient {
                     request = request.newBuilder().url(newUrl).build()
                 }
 
-                // 2. Attach Authorization Bearer token if logged in
                 val token = runBlocking {
                     tokenManager.getToken().first()
                 }

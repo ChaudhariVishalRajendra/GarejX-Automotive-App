@@ -35,18 +35,10 @@ import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.*
 import com.scet.garagex_application.ui.components.drawLazyVerticalScrollbar
+import com.scet.garagex_application.ui.notifications.NotificationBellButton
 import com.scet.garagex_application.ui.theme.*
 import kotlinx.coroutines.launch
 
-/**
- * Screenshot 4: Automotive Super-App Home Dashboard
- * Features:
- * - Dynamic Active Vehicle Dropdown [ 🚗 HYUNDAI CRETA ▾ ] synced with DB (PATCH /api/auth/active-vehicle)
- * - Live Category Search Bar with instant filtering
- * - Hero Promo Carousel: "CHECK AND PAY CHALLAN ONLINE"
- * - 12-Category Super-Grid with emerald offer badges
- * - Instant Navigation to 3-step Vehicle Wizard and Service Booking
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SuperAppHomeScreen(
@@ -54,6 +46,8 @@ fun SuperAppHomeScreen(
     onNavigateToBooking: (String) -> Unit,
     onNavigateToSos: () -> Unit,
     onNavigateToVehicles: () -> Unit,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -72,33 +66,30 @@ fun SuperAppHomeScreen(
         coroutineScope.launch {
             try {
                 isLoading = true
-                // 1. Fetch banners
+
                 val bannerRes = RetrofitClient.apiService.getBanners()
                 if (bannerRes.isSuccessful) {
                     banners = bannerRes.body()?.banners ?: emptyList()
                 }
 
-                // 2. Fetch service categories
                 val catRes = RetrofitClient.apiService.getCategories()
                 if (catRes.isSuccessful) {
                     categories = catRes.body()?.categories ?: emptyList()
                 }
 
-                // 3. Fetch user profile for active vehicle ID
                 val profileRes = RetrofitClient.apiService.getProfile()
                 val activeVehicleId = profileRes.body()?.user?.activeVehicle
 
-                // 4. Fetch user fleet
                 val vehRes = RetrofitClient.apiService.getVehicles()
                 if (vehRes.isSuccessful) {
                     val list = vehRes.body()?.vehicles ?: emptyList()
                     myVehicles = list
-                    // Match active vehicle from DB or pick the latest vehicle added
+
                     activeVehicle = list.find { it.getEffectiveId() == activeVehicleId }
                         ?: list.lastOrNull()
                 }
             } catch (e: Exception) {
-                // Keep default state
+
             } finally {
                 isLoading = false
             }
@@ -111,7 +102,7 @@ fun SuperAppHomeScreen(
 
     Scaffold(
         topBar = {
-            // Header matching Screenshot 4: Search bar on left, interactive dropdown pill on right
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -121,7 +112,7 @@ fun SuperAppHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Search Input Box with real-time filtering
+
                 Card(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(24.dp),
@@ -173,7 +164,6 @@ fun SuperAppHomeScreen(
                     }
                 }
 
-                // Interactive Active Car Header Pill with Dropdown Arrow matching Screenshot 4
                 Card(
                     modifier = Modifier
                         .clickable { showCarPickerSheet = true }
@@ -203,7 +193,8 @@ fun SuperAppHomeScreen(
                             fontWeight = FontWeight.Bold,
                             color = DeepBurgundyPrimary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 104.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(
@@ -214,6 +205,12 @@ fun SuperAppHomeScreen(
                         )
                     }
                 }
+
+                NotificationBellButton(
+                    unreadCount = unreadNotificationsCount,
+                    tint = DeepBurgundyPrimary,
+                    onClick = onOpenNotifications
+                )
             }
         },
         containerColor = WarmCreamBackground
@@ -226,7 +223,7 @@ fun SuperAppHomeScreen(
                 .drawLazyVerticalScrollbar(listState),
             contentPadding = PaddingValues(bottom = 88.dp)
         ) {
-            // 1. Hero Promo Carousel matching Screenshot 4 (Only shown when not actively searching)
+
             if (searchQuery.isBlank()) {
                 item {
                     PromoCarouselSection(
@@ -238,7 +235,6 @@ fun SuperAppHomeScreen(
                 }
             }
 
-            // 2. 12-Category Super-Grid (3 Columns x 4 Rows) matching Screenshot 4
             item {
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -266,7 +262,6 @@ fun SuperAppHomeScreen(
         }
     }
 
-    // Vehicle Switcher Modal BottomSheet Dropdown (Synced with DB)
     if (showCarPickerSheet) {
         ModalBottomSheet(
             onDismissRequest = { showCarPickerSheet = false },
@@ -345,7 +340,7 @@ fun SuperAppHomeScreen(
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         } catch (e: Exception) {
-                                            // Handle network error
+
                                         }
                                     }
                                     showCarPickerSheet = false
@@ -439,7 +434,6 @@ fun SuperAppHomeScreen(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // + Add New Vehicle Wizard Button (Launches Screenshot 1 Brand Selector)
                 Button(
                     onClick = {
                         showCarPickerSheet = false
@@ -560,7 +554,6 @@ fun PromoCarouselSection(
                             }
                         }
 
-                        // Action Tag matching Screenshot 4
                         Card(
                             shape = RoundedCornerShape(6.dp),
                             colors = CardDefaults.cardColors(containerColor = DeepBurgundyPrimary)
@@ -580,7 +573,6 @@ fun PromoCarouselSection(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Pager indicator dots
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
@@ -624,7 +616,7 @@ fun CategorySuperGridSection(
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
     ) {
-        // Render 12 items as rows of 3 columns
+
         displayCategories.chunked(3).forEach { rowItems ->
             Row(
                 modifier = Modifier
@@ -668,7 +660,7 @@ fun CategoryGridTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Emerald Discount Badge matching Screenshot 4
+
             if (!category.badgeText.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(4.dp),
@@ -690,7 +682,6 @@ fun CategoryGridTile(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Category Icon
             Icon(
                 imageVector = getCategoryVectorIcon(category.code),
                 contentDescription = category.title,
@@ -698,7 +689,6 @@ fun CategoryGridTile(
                 modifier = Modifier.size(28.dp)
             )
 
-            // Category Title
             Text(
                 text = category.title,
                 fontSize = 11.sp,

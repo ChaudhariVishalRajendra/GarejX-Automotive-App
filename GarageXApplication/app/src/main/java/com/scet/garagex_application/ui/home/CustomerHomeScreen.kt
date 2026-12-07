@@ -80,10 +80,6 @@ import com.scet.garagex_application.ui.theme.MutedSageGrey
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 import kotlinx.coroutines.launch
 
-// =========================================================================
-// CustomerHomeScreen: Main Customer Hub with Navigation Drawer & Server IP
-// =========================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CustomerHomeScreen(
@@ -112,7 +108,7 @@ fun CustomerHomeScreen(
                 drawerContainerColor = WarmCreamBeige,
                 modifier = Modifier.width(300.dp)
             ) {
-                // Drawer Header
+
                 Surface(
                     color = DeepBurgundy,
                     modifier = Modifier.fillMaxWidth()
@@ -157,7 +153,6 @@ fun CustomerHomeScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Navigation Items
                 NavigationDrawerItem(
                     label = { Text("My Vehicles") },
                     icon = { Icon(Icons.Default.DirectionsCar, null, tint = DeepBurgundy) },
@@ -274,7 +269,7 @@ fun CustomerHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Garage Location & Helpline Banner
+
                 item {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -354,7 +349,6 @@ fun CustomerHomeScreen(
                     }
                 }
 
-                // 2. Greeting
                 item {
                     Text(
                         text = "Quick Garage Actions",
@@ -364,7 +358,6 @@ fun CustomerHomeScreen(
                     )
                 }
 
-                // 3. Action Cards
                 item {
                     DashboardNavCard(
                         title = "My Vehicles",
@@ -413,7 +406,6 @@ fun CustomerHomeScreen(
         }
     }
 
-    // In-App Server IP Switcher Dialog (Universal APK Support)
     if (showServerSettingsDialog) {
         var urlError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
@@ -485,9 +477,6 @@ fun CustomerHomeScreen(
     }
 }
 
-/**
- * Reusable Dashboard Navigation Action Card
- */
 @Composable
 fun DashboardNavCard(
     title: String,

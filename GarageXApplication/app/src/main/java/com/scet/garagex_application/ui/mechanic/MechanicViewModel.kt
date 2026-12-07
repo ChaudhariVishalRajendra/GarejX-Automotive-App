@@ -15,10 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// =========================================================================
-// MechanicViewModel: Manages Workshop Bay Queue, Servicing & In-Bay Billing
-// =========================================================================
-
 data class MechanicUiState(
     val isLoading: Boolean = false,
     val stats: MechanicStats = MechanicStats(),

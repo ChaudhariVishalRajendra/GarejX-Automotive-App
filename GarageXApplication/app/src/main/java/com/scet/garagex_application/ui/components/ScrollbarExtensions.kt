@@ -12,17 +12,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Custom Luxury Atelier Scrollbar Modifiers for Jetpack Compose.
- * Renders an elegant, visible scrollbar indicator on the right edge of scrollable views.
- */
-
-val DefaultScrollbarThumbColor = Color(0xFF6B1D2F).copy(alpha = 0.8f) // Deep Burgundy
+val DefaultScrollbarThumbColor = Color(0xFF6B1D2F).copy(alpha = 0.8f)
 val DefaultScrollbarTrackColor = Color.Black.copy(alpha = 0.06f)
 
-/**
- * Draws a visible vertical scrollbar for regular [ScrollState] (e.g. Column with verticalScroll).
- */
 fun Modifier.drawVerticalScrollbar(
     state: ScrollState,
     color: Color = DefaultScrollbarThumbColor,
@@ -35,7 +27,6 @@ fun Modifier.drawVerticalScrollbar(
         val trackWidthPx = width.toPx()
         val x = size.width - trackWidthPx - 2.dp.toPx()
 
-        // Subtle track background
         drawRoundRect(
             color = trackColor,
             topLeft = Offset(x, 0f),
@@ -57,9 +48,6 @@ fun Modifier.drawVerticalScrollbar(
     }
 }
 
-/**
- * Draws a visible vertical scrollbar for [LazyListState] (e.g. LazyColumn).
- */
 fun Modifier.drawLazyVerticalScrollbar(
     state: LazyListState,
     color: Color = DefaultScrollbarThumbColor,
@@ -78,7 +66,6 @@ fun Modifier.drawLazyVerticalScrollbar(
             val trackWidthPx = width.toPx()
             val x = size.width - trackWidthPx - 2.dp.toPx()
 
-            // Subtle track background
             drawRoundRect(
                 color = trackColor,
                 topLeft = Offset(x, 0f),
@@ -101,9 +88,6 @@ fun Modifier.drawLazyVerticalScrollbar(
     }
 }
 
-/**
- * Draws a visible vertical scrollbar for [LazyGridState] (e.g. LazyVerticalGrid).
- */
 fun Modifier.drawLazyGridVerticalScrollbar(
     state: LazyGridState,
     color: Color = DefaultScrollbarThumbColor,

@@ -35,7 +35,7 @@ data class BookingPaymentPayload(
 
 data class CreatePaymentOrderRequest(
     @SerializedName("purpose")
-    val purpose: String, // "BILL", "WALLET", "BOOKING", "GOSTORE"
+    val purpose: String,
     @SerializedName("referenceId")
     val referenceId: String? = null,
     @SerializedName("amount")
@@ -56,7 +56,7 @@ data class CreatePaymentOrderResponse(
     @SerializedName("orderId")
     val orderId: String? = null,
     @SerializedName("amount")
-    val amount: Long = 0, // paise
+    val amount: Long = 0,
     @SerializedName("amountInRupees")
     val amountInRupees: Double = 0.0,
     @SerializedName("currency")
@@ -91,7 +91,7 @@ data class VerifyPaymentResponse(
 
 data class WalletPayRequest(
     @SerializedName("purpose")
-    val purpose: String, // "BILL", "BOOKING", "GOSTORE"
+    val purpose: String,
     @SerializedName("referenceId")
     val referenceId: String? = null,
     @SerializedName("items")

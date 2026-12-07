@@ -11,14 +11,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// =========================================================================
-// AppointmentsViewModel: Manages Customer Appointment History & Detail
-// =========================================================================
-
 data class AppointmentsUiState(
     val isLoading: Boolean = false,
     val appointments: List<AppointmentDto> = emptyList(),
-    val selectedTab: Int = 0, // 0 = Active/Upcoming, 1 = History/Completed
+    val selectedTab: Int = 0,
     val currentDetail: AppointmentDto? = null,
     val isDetailLoading: Boolean = false,
     val errorMessage: String? = null,

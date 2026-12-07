@@ -52,10 +52,6 @@ import com.scet.garagex_application.ui.theme.DeepBurgundy
 import com.scet.garagex_application.ui.theme.MutedSageGrey
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 
-// =========================================================================
-// ServicesScreen: Displays Garage Service Catalog with Search & Booking CTA
-// =========================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServicesScreen(
@@ -102,7 +98,7 @@ fun ServicesScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // Search Bar
+
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = { viewModel.onSearchQueryChange(it) },
@@ -201,9 +197,6 @@ fun ServicesScreen(
     }
 }
 
-/**
- * Service Item Card with Material 3 OutlinedCard
- */
 @Composable
 fun ServiceItemCard(
     service: ServiceDto,
@@ -241,7 +234,6 @@ fun ServiceItemCard(
                     }
                 }
 
-                // Price Tag
                 Text(
                     text = "₹${service.price.toInt()}",
                     style = MaterialTheme.typography.titleLarge,
@@ -268,7 +260,7 @@ fun ServiceItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Duration Chip
+
                 Surface(
                     color = MutedSageGrey.copy(alpha = 0.2f),
                     shape = RoundedCornerShape(8.dp)
@@ -293,7 +285,6 @@ fun ServiceItemCard(
                     }
                 }
 
-                // Book Button
                 Button(
                     onClick = onBookClick,
                     shape = RoundedCornerShape(10.dp),

@@ -1,5 +1,9 @@
 package com.scet.garagex_application.ui.navigation
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -8,14 +12,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.ui.account.AccountScreen
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
+import com.scet.garagex_application.ui.notifications.NotificationSyncScheduler
+import com.scet.garagex_application.ui.notifications.NotificationsModalSheet
 import com.scet.garagex_application.ui.sos.SosRoadsideScreen
 import com.scet.garagex_application.ui.superapp.SuperAppHomeScreen
 import com.scet.garagex_application.ui.theme.DeepBurgundyPrimary
 import com.scet.garagex_application.ui.theme.TextSecondary
 import com.scet.garagex_application.ui.theme.WarmCreamBackground
+import kotlinx.coroutines.delay
 
 enum class SuperAppTab(val title: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
@@ -25,9 +35,6 @@ enum class SuperAppTab(val title: String, val icon: ImageVector) {
     ACCOUNT("Account", Icons.Default.Person)
 }
 
-/**
- * 5-Tab Bottom Navigation Shell matching Screenshots 4 & 5
- */
 @Composable
 fun MainAppShell(
     initialTab: SuperAppTab = SuperAppTab.HOME,
@@ -37,7 +44,31 @@ fun MainAppShell(
     onNavigateToVehicles: () -> Unit,
     onLogout: () -> Unit
 ) {
+    val context = LocalContext.current
+    val tokenManager = remember { TokenManager(context.applicationContext) }
     var currentTab by remember { mutableStateOf(initialTab) }
+    var unreadNotificationsCount by remember { mutableIntStateOf(0) }
+    var showNotificationsSheet by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(Unit) {
+        GarejXNotificationHelper.ensureChannel(context)
+        if (tokenManager.getNotificationsEnabledSync()) {
+            NotificationSyncScheduler.schedule(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !GarejXNotificationHelper.hasNotificationPermission(context)
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        while (true) {
+            unreadNotificationsCount = GarejXNotificationHelper.syncAndNotify(context)
+            delay(20_000L)
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -82,6 +113,8 @@ fun MainAppShell(
                         onNavigateToBooking = onNavigateToBooking,
                         onNavigateToSos = { currentTab = SuperAppTab.SOS },
                         onNavigateToVehicles = onNavigateToVehicles,
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onOpenNotifications = { showNotificationsSheet = true },
                         onLogout = onLogout
                     )
                 }
@@ -106,5 +139,12 @@ fun MainAppShell(
                 }
             }
         }
+    }
+
+    if (showNotificationsSheet) {
+        NotificationsModalSheet(
+            onDismiss = { showNotificationsSheet = false },
+            onUnreadCountChanged = { unreadNotificationsCount = it }
+        )
     }
 }

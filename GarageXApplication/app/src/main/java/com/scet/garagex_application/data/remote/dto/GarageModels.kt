@@ -2,11 +2,6 @@ package com.scet.garagex_application.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// =========================================================================
-// Garage Information Data Transfer Objects (DTOs)
-// Represents workshop contact, operating hours, and location (/api/garages)
-// =========================================================================
-
 data class GarageDto(
     @SerializedName("name")
     val name: String? = "GarejX Workshop",

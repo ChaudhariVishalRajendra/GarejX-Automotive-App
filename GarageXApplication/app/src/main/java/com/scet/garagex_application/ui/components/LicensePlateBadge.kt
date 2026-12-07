@@ -15,21 +15,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// =========================================================================
-// Indian Embossed License Plate Component
-//
-// Designed to look like a realistic High-Security Registration Plate (HSRP):
-// 1. Blue vertical strip on left with white "IND" text.
-// 2. White reflective body with rounded black border.
-// 3. Crisp, bold monospaced license plate text (e.g., "MH 12 AB 1234").
-// =========================================================================
-
 @Composable
 fun LicensePlateBadge(
     vehicleNumber: String,
     modifier: Modifier = Modifier
 ) {
-    // Format plate string (auto-upper-cased and trimmed)
+
     val formattedPlate = vehicleNumber.trim().uppercase()
 
     Row(
@@ -40,12 +31,12 @@ fun LicensePlateBadge(
             .height(34.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Blue "IND" Strip
+
         Box(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(22.dp)
-                .background(Color(0xFF0038A8)), // Official IND blue
+                .background(Color(0xFF0038A8)),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -57,7 +48,6 @@ fun LicensePlateBadge(
             )
         }
 
-        // Registration Number Text
         Box(
             modifier = Modifier
                 .padding(horizontal = 10.dp)

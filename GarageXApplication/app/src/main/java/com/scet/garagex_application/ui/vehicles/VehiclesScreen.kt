@@ -30,18 +30,8 @@ import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.dto.VehicleDto
 import com.scet.garagex_application.ui.components.LicensePlateBadge
 import com.scet.garagex_application.ui.components.drawLazyVerticalScrollbar
+import com.scet.garagex_application.ui.components.drawVerticalScrollbar
 import com.scet.garagex_application.ui.theme.*
-
-// =========================================================================
-// Vehicles Screen Composable
-//
-// Mandated Components Used:
-// 1. Scaffold: Provides the top app bar and floating action button anchor.
-// 2. OutlinedCard: Clean, distinct cards for each car in the customer's fleet.
-// 3. ExtendedFloatingActionButton: Expands/collapses based on LazyColumn scroll.
-// 4. OutlinedTextField: Data entry in the Add Vehicle dialog.
-// 5. LazyRow: Fuel type selection chips (PETROL, DIESEL, CNG, ELECTRIC, HYBRID).
-// =========================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +43,6 @@ fun VehiclesScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
 
-    // Determine if Extended FAB should be expanded: collapses when scrolling down
     val isFabExpanded by remember {
         derivedStateOf { listState.firstVisibleItemIndex == 0 }
     }
@@ -145,7 +134,7 @@ fun VehiclesScreen(
                 }
 
                 uiState.vehicles.isEmpty() -> {
-                    // Empty state when user hasn't added any cars yet
+
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -186,7 +175,7 @@ fun VehiclesScreen(
                 }
 
                 else -> {
-                    // Vehicle List using LazyColumn
+
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
@@ -209,7 +198,6 @@ fun VehiclesScreen(
             }
         }
 
-        // Add Vehicle Dialog
         if (uiState.isAddDialogVisible) {
             AddVehicleDialog(
                 uiState = uiState,
@@ -220,10 +208,6 @@ fun VehiclesScreen(
     }
 }
 
-/**
- * Individual Vehicle Card inside the LazyColumn.
- * Uses OutlinedCard with our embossed LicensePlateBadge and Active Status.
- */
 @Composable
 fun VehicleCardItem(
     vehicle: VehicleDto,
@@ -249,10 +233,9 @@ fun VehicleCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Embossed Indian License Plate Badge
+
                 LicensePlateBadge(vehicleNumber = vehicle.vehicleNumber)
 
-                // Delete Icon Button
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Default.Delete,
@@ -264,7 +247,6 @@ fun VehicleCardItem(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Brand & Model
             Text(
                 text = "${vehicle.brand} ${vehicle.model}",
                 style = MaterialTheme.typography.titleLarge,
@@ -274,13 +256,12 @@ fun VehicleCardItem(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Specs Row (Fuel Type Chip, Manufacturing Year, Kilometers)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Fuel Type Chip in Muted Sage Grey
+
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MutedSageContainer
@@ -325,7 +306,6 @@ fun VehicleCardItem(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Active Vehicle Selector Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -369,9 +349,6 @@ fun VehicleCardItem(
     }
 }
 
-/**
- * Add Vehicle Dialog with validation inputs
- */
 @Composable
 fun AddVehicleDialog(
     uiState: VehicleUiState,
@@ -379,6 +356,7 @@ fun AddVehicleDialog(
     onDismiss: () -> Unit
 ) {
     val fuelTypes = listOf("PETROL", "DIESEL", "CNG", "ELECTRIC", "HYBRID")
+    val dialogScrollState = rememberScrollState()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -393,7 +371,10 @@ fun AddVehicleDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .drawVerticalScrollbar(dialogScrollState)
+                    .verticalScroll(dialogScrollState)
+                    .padding(end = 8.dp)
             ) {
                 if (uiState.formError != null) {
                     Surface(
@@ -481,7 +462,6 @@ fun AddVehicleDialog(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Fuel Type Selection using LazyRow
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

@@ -62,10 +62,6 @@ import com.scet.garagex_application.ui.theme.StatusCompleted
 import com.scet.garagex_application.ui.theme.StatusInProgress
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 
-// =========================================================================
-// AppointmentDetailScreen: Live Vertical Visual Status Stepper Tracker
-// =========================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppointmentDetailScreen(
@@ -126,7 +122,7 @@ fun AppointmentDetailScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. Vehicle & Service Header Card
+
                 item {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -169,7 +165,6 @@ fun AppointmentDetailScreen(
                     }
                 }
 
-                // 2. Live Vertical Status Stepper
                 item {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -189,7 +184,6 @@ fun AppointmentDetailScreen(
                     }
                 }
 
-                // 3. Assigned Mechanic Card (if assigned)
                 if (appt.mechanic != null) {
                     item {
                         OutlinedCard(
@@ -261,7 +255,6 @@ fun AppointmentDetailScreen(
                     }
                 }
 
-                // 4. Mechanic Diagnostic Notes (if available)
                 if (!appt.mechanicNotes.isNullOrBlank()) {
                     item {
                         Surface(
@@ -286,7 +279,6 @@ fun AppointmentDetailScreen(
                     }
                 }
 
-                // 5. Cancel Booking Action (allowed for PENDING or CONFIRMED)
                 val status = appt.getEffectiveStatus()
                 if (status == "PENDING" || status == "CONFIRMED") {
                     item {
@@ -335,9 +327,6 @@ fun AppointmentDetailScreen(
     }
 }
 
-/**
- * Vertical Status Stepper Component
- */
 @Composable
 fun VerticalStatusStepper(currentStatus: String) {
     val steps = listOf(
@@ -424,7 +413,6 @@ fun VerticalStatusStepper(currentStatus: String) {
                         }
                     }
 
-                    // Vertical connecting line
                     if (index < steps.size - 1) {
                         Box(
                             modifier = Modifier

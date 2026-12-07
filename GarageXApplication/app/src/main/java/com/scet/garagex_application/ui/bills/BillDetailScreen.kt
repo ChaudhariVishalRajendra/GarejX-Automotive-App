@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -53,10 +54,6 @@ import com.scet.garagex_application.ui.theme.MutedSageGrey
 import com.scet.garagex_application.ui.theme.StatusCompleted
 import com.scet.garagex_application.ui.theme.StatusPending
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
-
-// =========================================================================
-// BillDetailScreen: Itemized Workshop Receipt with UPI Mobile Payment Intent
-// =========================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +67,12 @@ fun BillDetailScreen(
 
     LaunchedEffect(billId) {
         viewModel.loadBillDetail(context, billId)
+    }
+
+    LaunchedEffect(uiState.paymentSuccess) {
+        if (uiState.paymentSuccess) {
+            GarejXNotificationHelper.syncAndNotify(context)
+        }
     }
 
     val bill = uiState.currentBill
@@ -118,13 +121,13 @@ fun BillDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
-                    // Authentic Receipt Card
+
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
-                            // Header
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,7 +165,6 @@ fun BillDetailScreen(
                             HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.4f))
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Invoice Metadata
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -191,7 +193,6 @@ fun BillDetailScreen(
                             HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.4f))
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Line Items Header
                             Text(
                                 text = "Spare Parts & Labor Breakdown",
                                 style = MaterialTheme.typography.titleSmall,
@@ -200,7 +201,6 @@ fun BillDetailScreen(
                             )
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // Table Header
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -212,7 +212,6 @@ fun BillDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            // Items List
                             bill.items?.forEach { item ->
                                 Row(
                                     modifier = Modifier
@@ -231,7 +230,6 @@ fun BillDetailScreen(
                             HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.4f))
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Subtotal, Tax, Discount
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
@@ -264,7 +262,6 @@ fun BillDetailScreen(
                             HorizontalDivider(color = DeepBurgundy, thickness = 2.dp)
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Grand Total
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -287,7 +284,6 @@ fun BillDetailScreen(
                     }
                 }
 
-                // Payment Action Buttons
                 if (uiState.errorMessage != null) {
                     item {
                         Surface(

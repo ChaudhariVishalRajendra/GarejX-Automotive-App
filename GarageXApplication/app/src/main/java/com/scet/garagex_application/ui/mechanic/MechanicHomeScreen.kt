@@ -1,8 +1,12 @@
 package com.scet.garagex_application.ui.mechanic
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import com.scet.garagex_application.ui.theme.TextPrimary
 import com.scet.garagex_application.ui.utils.FormValidators
@@ -53,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,20 +69,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.data.remote.dto.AppointmentDto
 import com.scet.garagex_application.data.remote.dto.BillItemDto
 import com.scet.garagex_application.ui.appointments.AppointmentStatusBadge
 import com.scet.garagex_application.ui.components.LicensePlateBadge
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
+import com.scet.garagex_application.ui.notifications.NotificationBellButton
+import com.scet.garagex_application.ui.notifications.NotificationSyncScheduler
+import com.scet.garagex_application.ui.notifications.NotificationsModalSheet
+import kotlinx.coroutines.delay
 import com.scet.garagex_application.ui.theme.DeepBurgundy
 import com.scet.garagex_application.ui.theme.MutedSageGrey
 import com.scet.garagex_application.ui.theme.StatusCompleted
 import com.scet.garagex_application.ui.theme.StatusInProgress
 import com.scet.garagex_application.ui.theme.StatusPending
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
-
-// =========================================================================
-// MechanicHomeScreen: Workshop Floor Bay Operations & Stat Cards
-// =========================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,12 +94,32 @@ fun MechanicHomeScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val tokenManager = remember { TokenManager(context.applicationContext) }
 
     var showCompleteDialog by remember { mutableStateOf<AppointmentDto?>(null) }
     var showBillDialog by remember { mutableStateOf<AppointmentDto?>(null) }
+    var unreadNotificationsCount by remember { mutableIntStateOf(0) }
+    var showNotificationsSheet by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
 
     LaunchedEffect(Unit) {
         viewModel.loadWorkshopData(context)
+        GarejXNotificationHelper.ensureChannel(context)
+        if (tokenManager.getNotificationsEnabledSync()) {
+            NotificationSyncScheduler.schedule(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !GarejXNotificationHelper.hasNotificationPermission(context)
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        while (true) {
+            unreadNotificationsCount = GarejXNotificationHelper.syncAndNotify(context)
+            delay(20_000L)
+        }
     }
 
     LaunchedEffect(uiState.actionSuccessMessage) {
@@ -119,6 +146,11 @@ fun MechanicHomeScreen(
                     }
                 },
                 actions = {
+                    NotificationBellButton(
+                        unreadCount = unreadNotificationsCount,
+                        tint = WarmCreamBeige,
+                        onClick = { showNotificationsSheet = true }
+                    )
                     IconButton(onClick = { viewModel.loadWorkshopData(context) }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -158,7 +190,7 @@ fun MechanicHomeScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 1. 4 Metric Stat Cards (2x2 Grid)
+
                 if (uiState.errorMessage != null) {
                     item {
                         Surface(
@@ -237,7 +269,6 @@ fun MechanicHomeScreen(
                     }
                 }
 
-                // 2. Assigned Jobs Queue
                 item {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -276,7 +307,6 @@ fun MechanicHomeScreen(
         }
     }
 
-    // Complete Job Dialog
     showCompleteDialog?.let { job ->
         CompleteJobDialog(
             job = job,
@@ -288,7 +318,6 @@ fun MechanicHomeScreen(
         )
     }
 
-    // Generate Bill Dialog
     showBillDialog?.let { job ->
         InBayBillDialog(
             job = job,
@@ -301,11 +330,15 @@ fun MechanicHomeScreen(
             }
         )
     }
+
+    if (showNotificationsSheet) {
+        NotificationsModalSheet(
+            onDismiss = { showNotificationsSheet = false },
+            onUnreadCountChanged = { unreadNotificationsCount = it }
+        )
+    }
 }
 
-/**
- * Metric Stat Card
- */
 @Composable
 fun StatMetricCard(
     title: String,
@@ -352,9 +385,6 @@ fun StatMetricCard(
     }
 }
 
-/**
- * Individual Mechanic Job Card with Action CTAs
- */
 @Composable
 fun MechanicJobItemCard(
     job: AppointmentDto,
@@ -394,7 +424,6 @@ fun MechanicJobItemCard(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Customer details & quick call
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -441,7 +470,6 @@ fun MechanicJobItemCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Action Buttons based on status
             when (job.getEffectiveStatus()) {
                 "ASSIGNED" -> {
                     Button(
@@ -491,9 +519,6 @@ fun MechanicJobItemCard(
     }
 }
 
-/**
- * Dialog to input diagnostic inspection notes & final cost when finishing a job
- */
 @Composable
 fun CompleteJobDialog(
     job: AppointmentDto,
@@ -586,9 +611,6 @@ fun CompleteJobDialog(
     )
 }
 
-/**
- * Dialog to add spare parts line items and generate an itemized bill
- */
 @Composable
 fun InBayBillDialog(
     job: AppointmentDto,

@@ -58,10 +58,6 @@ import com.scet.garagex_application.ui.theme.StatusInProgress
 import com.scet.garagex_application.ui.theme.StatusPending
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 
-// =========================================================================
-// AppointmentsScreen: Displays Customer's Active and Past Service Bookings
-// =========================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppointmentsScreen(
@@ -110,7 +106,7 @@ fun AppointmentsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Dual Tab Row
+
             TabRow(
                 selectedTabIndex = uiState.selectedTab,
                 containerColor = WarmCreamBeige,
@@ -228,9 +224,6 @@ fun AppointmentsScreen(
     }
 }
 
-/**
- * Appointment Card with Status Pill & License Plate
- */
 @Composable
 fun AppointmentItemCard(
     appointment: AppointmentDto,
@@ -252,7 +245,7 @@ fun AppointmentItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Vehicle brand & model
+
                 Text(
                     text = "${appointment.vehicle?.brand ?: "Vehicle"} ${appointment.vehicle?.model ?: ""}",
                     style = MaterialTheme.typography.titleMedium,
@@ -260,19 +253,16 @@ fun AppointmentItemCard(
                     color = DeepBurgundy
                 )
 
-                // Status Badge
                 AppointmentStatusBadge(status = appointment.getEffectiveStatus())
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // License plate
             appointment.vehicle?.vehicleNumber?.let { plate ->
                 LicensePlateBadge(vehicleNumber = plate)
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Service Name
             Text(
                 text = "Service: ${appointment.service?.name ?: "General Service"}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -321,9 +311,6 @@ fun AppointmentItemCard(
     }
 }
 
-/**
- * Colored Status Pill
- */
 @Composable
 fun AppointmentStatusBadge(status: String) {
     val (bgColor, textColor) = when (status) {

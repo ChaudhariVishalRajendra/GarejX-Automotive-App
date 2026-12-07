@@ -13,22 +13,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-// =========================================================================
-// UI State for Vehicle Fleet Management
-// Holds the list of cars, loading flags, and data for the Add Vehicle form.
-// =========================================================================
 data class VehicleUiState(
     val vehicles: List<VehicleDto> = emptyList(),
     val activeVehicleId: String? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
 
-    // Dialog state for adding a new vehicle
     val isAddDialogVisible: Boolean = false,
     val newPlate: String = "",
     val newBrand: String = "",
     val newModel: String = "",
-    val newFuelType: String = "PETROL", // "PETROL", "DIESEL", "CNG", "ELECTRIC", "HYBRID"
+    val newFuelType: String = "PETROL",
     val newYear: String = "2022",
     val newKm: String = "10000",
     val isSubmitting: Boolean = false,
@@ -43,13 +38,10 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<VehicleUiState> = _uiState.asStateFlow()
 
     init {
-        // Fetch vehicles immediately when ViewModel is created
+
         loadVehicles()
     }
 
-    /**
-     * Fetches all vehicles registered by the logged-in customer and active vehicle
-     */
     fun loadVehicles() {
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {
@@ -89,12 +81,11 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
                 )
                 _uiState.value = _uiState.value.copy(activeVehicleId = vehicleId)
             } catch (e: Exception) {
-                // Ignore network error
+
             }
         }
     }
 
-    // --- Form Input Handlers ---
     fun onPlateChange(v: String) { _uiState.value = _uiState.value.copy(newPlate = v.uppercase(), formError = null) }
     fun onBrandChange(v: String) { _uiState.value = _uiState.value.copy(newBrand = v, formError = null) }
     fun onModelChange(v: String) { _uiState.value = _uiState.value.copy(newModel = v, formError = null) }
@@ -119,9 +110,6 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
         _uiState.value = _uiState.value.copy(isAddDialogVisible = false, formError = null)
     }
 
-    /**
-     * Submits a new vehicle to POST /api/vehicles
-     */
     fun submitNewVehicle() {
         val s = _uiState.value
         val plate = s.newPlate.trim().uppercase()
@@ -165,7 +153,7 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
                 )
                 val response = apiService.createVehicle(req)
                 if (response.isSuccessful && response.body()?.success == true) {
-                    // Close dialog and reload the vehicle list
+
                     closeAddDialog()
                     loadVehicles()
                 } else {
@@ -184,19 +172,16 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /**
-     * Deletes a vehicle by its MongoDB ID: DELETE /api/vehicles/:id
-     */
     fun deleteVehicle(vehicleId: String) {
         viewModelScope.launch {
             try {
                 val response = apiService.deleteVehicle(vehicleId)
                 if (response.isSuccessful) {
-                    // Reload list after deletion
+
                     loadVehicles()
                 }
             } catch (e: Exception) {
-                // Ignore or show toast
+
             }
         }
     }

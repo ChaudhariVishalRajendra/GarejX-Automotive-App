@@ -47,20 +47,18 @@ import com.scet.garagex_application.data.remote.dto.VehicleModelDto
 import com.razorpay.Checkout
 import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
+import com.scet.garagex_application.ui.notifications.NotificationSyncScheduler
 import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
 
-/**
- * MainActivity is the single entry-point Activity for the GarejX application.
- */
 class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Initialize Retrofit & preload Razorpay Checkout
         com.scet.garagex_application.data.remote.RetrofitClient.initialize(applicationContext)
+        GarejXNotificationHelper.ensureChannel(applicationContext)
         Checkout.preload(applicationContext)
 
-        // Android 14/15 modern edge-to-edge system bar integration
         enableEdgeToEdge()
 
         setContent {
@@ -79,14 +77,10 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     }
 }
 
-/**
- * GarejXAppNavigation defines all screen routes and connects them together.
- */
 @Composable
 fun GarejXAppNavigation() {
     val navController = rememberNavController()
 
-    // Shared state across the brand -> model -> specs onboarding wizard flow
     var selectedBrand by remember { mutableStateOf<BrandDto?>(null) }
     var selectedModel by remember { mutableStateOf<VehicleModelDto?>(null) }
     var showModelBottomSheet by remember { mutableStateOf(false) }
@@ -95,7 +89,7 @@ fun GarejXAppNavigation() {
         navController = navController,
         startDestination = "splash"
     ) {
-        // --- 1. Splash Screen ---
+
         composable("splash") {
             SplashScreen(
                 onNavigateToLogin = {
@@ -116,7 +110,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 2. Login Screen ---
         composable("login") {
             val loginViewModel: LoginViewModel = viewModel()
             LoginScreen(
@@ -125,6 +118,7 @@ fun GarejXAppNavigation() {
                     navController.navigate("register")
                 },
                 onLoginSuccess = { role ->
+                    NotificationSyncScheduler.schedule(navController.context)
                     val destination = if (role == "MECHANIC") "mechanic_home" else "customer_home"
                     navController.navigate(destination) {
                         popUpTo("login") { inclusive = true }
@@ -133,13 +127,13 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 3. Register Screen ---
         composable("register") {
             RegisterScreen(
                 onNavigateBackToLogin = {
                     navController.popBackStack()
                 },
                 onRegisterSuccess = {
+                    NotificationSyncScheduler.schedule(navController.context)
                     navController.navigate("customer_home") {
                         popUpTo("login") { inclusive = true }
                     }
@@ -147,7 +141,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 4. Super-App Customer 5-Tab Shell (Screenshots 4 & 5) ---
         composable("customer_home") {
             MainAppShell(
                 onNavigateToSelectBrand = {
@@ -163,6 +156,7 @@ fun GarejXAppNavigation() {
                     navController.navigate("vehicles")
                 },
                 onLogout = {
+                    NotificationSyncScheduler.cancel(navController.context)
                     navController.navigate("login") {
                         popUpTo(0) { inclusive = true }
                     }
@@ -170,7 +164,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 4A. Brand Selection Screen (Screenshot 1) ---
         composable("select_brand") {
             SelectBrandScreen(
                 onNavigateBack = {
@@ -182,7 +175,6 @@ fun GarejXAppNavigation() {
                 }
             )
 
-            // Bottom sheet model picker (Screenshot 2)
             if (showModelBottomSheet && selectedBrand != null) {
                 SelectModelBottomSheet(
                     brand = selectedBrand!!,
@@ -196,7 +188,6 @@ fun GarejXAppNavigation() {
             }
         }
 
-        // --- 4B. Vehicle Transmission & Fuel Specs Screen (Screenshot 3) ---
         composable("vehicle_specs") {
             if (selectedBrand != null && selectedModel != null) {
                 VehicleSpecsScreen(
@@ -214,7 +205,6 @@ fun GarejXAppNavigation() {
             }
         }
 
-        // --- 4C. Roadside Emergency SOS Screen ---
         composable("sos") {
             SosRoadsideScreen(
                 onNavigateBack = {
@@ -223,7 +213,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 5. Vehicles Fleet Screen ---
         composable("vehicles") {
             val vehicleViewModel: VehicleViewModel = viewModel()
             VehiclesScreen(
@@ -237,7 +226,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 6. Service Catalog Screen ---
         composable("services") {
             val servicesViewModel: ServicesViewModel = viewModel()
             ServicesScreen(
@@ -251,7 +239,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 7. 4-Step Booking Wizard Screen ---
         composable(
             route = "booking?serviceId={serviceId}&category={category}",
             arguments = listOf(
@@ -288,7 +275,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 8. Appointments List Screen ---
         composable("appointments") {
             val appointmentsViewModel: AppointmentsViewModel = viewModel()
             AppointmentsScreen(
@@ -305,7 +291,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 9. Appointment Detail & Status Stepper Screen ---
         composable(
             route = "appointment_detail/{appointmentId}",
             arguments = listOf(
@@ -323,7 +308,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 10. Invoices & Bills Screen ---
         composable("bills") {
             val billsViewModel: BillsViewModel = viewModel()
             BillsScreen(
@@ -337,7 +321,6 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 11. Bill Receipt & UPI Payment Screen ---
         composable(
             route = "bill_detail/{billId}",
             arguments = listOf(
@@ -355,12 +338,12 @@ fun GarejXAppNavigation() {
             )
         }
 
-        // --- 12. Mechanic Workshop Bay Screen ---
         composable("mechanic_home") {
             val mechanicViewModel: MechanicViewModel = viewModel()
             MechanicHomeScreen(
                 viewModel = mechanicViewModel,
                 onLogoutClick = {
+                    NotificationSyncScheduler.cancel(navController.context)
                     navController.navigate("login") {
                         popUpTo(0) { inclusive = true }
                     }

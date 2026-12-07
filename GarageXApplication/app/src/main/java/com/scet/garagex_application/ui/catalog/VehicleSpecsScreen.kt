@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,9 +18,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -28,20 +32,13 @@ import com.scet.garagex_application.data.remote.dto.BrandDto
 import com.scet.garagex_application.data.remote.dto.CreateVehicleRequest
 import com.scet.garagex_application.data.remote.dto.UpdateActiveVehicleRequest
 import com.scet.garagex_application.data.remote.dto.VehicleModelDto
+import com.scet.garagex_application.ui.components.drawVerticalScrollbar
 import com.scet.garagex_application.ui.theme.*
 import com.scet.garagex_application.ui.utils.FormValidators
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/**
- * Screenshot 3: "Select your vehicle" Specs Screen
- * Features:
- * - Studio car render at top with model title
- * - Transmission Type selector: Manual vs Automatic (radio cards)
- * - Fuel Type selector: Petrol (Red), Diesel (Blue), CNG (Green) cards
- * - Registration number input
- * - Deep Burgundy button: "Save Vehicle to Fleet"
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VehicleSpecsScreen(
@@ -51,6 +48,7 @@ fun VehicleSpecsScreen(
     onVehicleSaved: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
     var selectedTransmission by remember { mutableStateOf("MANUAL") }
     var selectedFuelType by remember { mutableStateOf("PETROL") }
     var vehicleNumber by remember { mutableStateOf("") }
@@ -86,10 +84,12 @@ fun VehicleSpecsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .drawVerticalScrollbar(scrollState)
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // Studio Car Render Header matching Screenshot 3
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -120,7 +120,6 @@ fun VehicleSpecsScreen(
             Divider(color = WarmCreamSurfaceVariant, thickness = 1.dp)
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Section 1: Transmission Selector matching Screenshot 3
             Text(
                 text = "Car Transmission Type",
                 fontSize = 14.sp,
@@ -149,7 +148,6 @@ fun VehicleSpecsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Section 2: Fuel Type Selector matching Screenshot 3
             Text(
                 text = "Car Fuel Type",
                 fontSize = 14.sp,
@@ -194,7 +192,6 @@ fun VehicleSpecsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // License Plate Number input
             Text(
                 text = "Vehicle License Plate",
                 fontSize = 14.sp,
@@ -208,9 +205,22 @@ fun VehicleSpecsScreen(
                     vehicleNumber = it.uppercase().take(15)
                     errorMessage = null
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focusState ->
+                        if (focusState.isFocused) {
+                            coroutineScope.launch {
+                                delay(250)
+                                scrollState.animateScrollTo(scrollState.maxValue)
+                            }
+                        }
+                    },
                 placeholder = { Text("e.g. MH12AB1234", color = TextSecondary) },
                 isError = errorMessage != null,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Done
+                ),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
@@ -235,7 +245,6 @@ fun VehicleSpecsScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Submit Button
             Button(
                 onClick = {
                     val cleanPlate = vehicleNumber.trim().uppercase()

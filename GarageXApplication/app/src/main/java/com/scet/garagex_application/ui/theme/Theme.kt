@@ -11,9 +11,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// =========================================================================
-// Light Theme: Deep Burgundy accents on Warm Cream Beige canvas
-// =========================================================================
 private val LightColorScheme = lightColorScheme(
     primary = DeepBurgundyPrimary,
     onPrimary = DeepBurgundyOnPrimary,
@@ -35,9 +32,6 @@ private val LightColorScheme = lightColorScheme(
     error = StatusErrorRed
 )
 
-// =========================================================================
-// Dark Theme: Ensures high-contrast charcoal text even if device is in Dark Mode
-// =========================================================================
 private val DarkColorScheme = lightColorScheme(
     primary = DeepBurgundyPrimary,
     onPrimary = DeepBurgundyOnPrimary,
@@ -53,11 +47,6 @@ private val DarkColorScheme = lightColorScheme(
     error = StatusErrorRed
 )
 
-/**
- * GarejXTheme wraps all our Composables and applies the Atelier Automotive
- * design system (Deep Burgundy, Warm Cream, Charcoal Black Text).
- * Fixed to high-contrast palette so text is never washed out in device dark mode.
- */
 @Composable
 fun GarejXTheme(
     darkTheme: Boolean = false,
@@ -65,7 +54,6 @@ fun GarejXTheme(
 ) {
     val colorScheme = LightColorScheme
 
-    // Synchronize system status bar color with our background
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

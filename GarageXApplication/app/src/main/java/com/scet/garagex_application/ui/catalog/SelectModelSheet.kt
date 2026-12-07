@@ -27,14 +27,6 @@ import com.scet.garagex_application.data.remote.dto.VehicleModelDto
 import com.scet.garagex_application.ui.theme.*
 import kotlinx.coroutines.launch
 
-/**
- * Screenshot 2: "Select Model" Bottom Sheet
- * Features:
- * - Brand subtitle + "Select Model" title
- * - Dismiss 'X' icon
- * - 3-Column Grid of high-resolution transparent studio car cutouts
- * - On model click -> navigates to VehicleSpecsScreen
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectModelBottomSheet(
@@ -55,7 +47,7 @@ fun SelectModelBottomSheet(
                     modelsList = response.body()?.models ?: emptyList()
                 }
             } catch (e: Exception) {
-                // If network fails, supply fallback popular models
+
             } finally {
                 isLoading = false
             }
@@ -74,7 +66,7 @@ fun SelectModelBottomSheet(
                 .fillMaxHeight(0.85f)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Header matching Screenshot 2
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -113,7 +105,7 @@ fun SelectModelBottomSheet(
                     CircularProgressIndicator(color = DeepBurgundyPrimary)
                 }
             } else {
-                // 3-Column Grid matching Screenshot 2
+
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     modifier = Modifier.fillMaxSize(),

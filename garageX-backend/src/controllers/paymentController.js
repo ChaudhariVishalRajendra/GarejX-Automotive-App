@@ -9,6 +9,7 @@ const User = require("../models/User");
 const WalletTransaction = require("../models/WalletTransaction");
 const StoreOrder = require("../models/StoreOrder");
 const { isValidObjectId, isStartOfTodayOrLater, isNonEmptyString, toFiniteNumber } = require("../utils/validators");
+const { createNotification } = require("../utils/notify");
 
 const PURPOSES = ["BILL", "WALLET", "BOOKING", "GOSTORE"];
 
@@ -172,6 +173,13 @@ async function applyFulfillment({ payment, userId, provider, razorpayPaymentId =
       paymentStatus: "PAID",
       paymentMethod: provider === "WALLET" ? "WALLET" : "RAZORPAY"
     });
+    await createNotification({
+      userId,
+      title: "Bill Payment Successful",
+      message: `Rs. ${payment.amount} paid successfully via ${provider === "WALLET" ? "GarejX Money" : "Razorpay"}.`,
+      type: "PAYMENT",
+      referenceId: payment.referenceId
+    });
     return { referenceId: payment.referenceId };
   }
 
@@ -188,6 +196,13 @@ async function applyFulfillment({ payment, userId, provider, razorpayPaymentId =
       description: "Wallet Top-up via Razorpay",
       referenceId: razorpayPaymentId || payment.razorpayOrderId
     });
+    await createNotification({
+      userId,
+      title: "GarejX Money Added",
+      message: `Rs. ${payment.amount} added to your GarejX Money wallet. Updated balance: Rs. ${updatedUser?.walletBalance ?? 0}.`,
+      type: "PAYMENT",
+      referenceId: payment._id
+    });
     return { walletBalance: updatedUser?.walletBalance ?? 0 };
   }
 
@@ -200,6 +215,13 @@ async function applyFulfillment({ payment, userId, provider, razorpayPaymentId =
         appt.paymentId = razorpayPaymentId || payment._id.toString();
         if (appt.status === "PENDING") appt.status = "CONFIRMED";
         await appt.save();
+        await createNotification({
+          userId,
+          title: "Booking Confirmed & Paid",
+          message: `Your service booking payment of Rs. ${payment.amount} is confirmed.`,
+          type: "BOOKING",
+          referenceId: appt._id
+        });
         return { appointmentId: appt._id };
       }
     }
@@ -219,6 +241,13 @@ async function applyFulfillment({ payment, userId, provider, razorpayPaymentId =
       });
       payment.referenceId = appt._id.toString();
       await payment.save();
+      await createNotification({
+        userId,
+        title: "Booking Confirmed & Paid",
+        message: `Your service booking (Rs. ${payment.amount}) is confirmed via ${provider === "WALLET" ? "GarejX Money" : "Razorpay"}.`,
+        type: "BOOKING",
+        referenceId: appt._id
+      });
       return { appointmentId: appt._id };
     }
     return {};
@@ -236,6 +265,13 @@ async function applyFulfillment({ payment, userId, provider, razorpayPaymentId =
     });
     payment.referenceId = storeOrder._id.toString();
     await payment.save();
+    await createNotification({
+      userId,
+      title: "GoStore Order Confirmed",
+      message: `Your GoStore order of Rs. ${payment.amount} (${items.length} item${items.length > 1 ? "s" : ""}) is confirmed.`,
+      type: "PAYMENT",
+      referenceId: storeOrder._id
+    });
     return { storeOrderId: storeOrder._id };
   }
 

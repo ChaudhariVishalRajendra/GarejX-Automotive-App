@@ -47,10 +47,6 @@ import com.scet.garagex_application.ui.theme.StatusCompleted
 import com.scet.garagex_application.ui.theme.StatusPending
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 
-// =========================================================================
-// BillsScreen: Displays Customer's Repair Invoices & Payment Statuses
-// =========================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BillsScreen(

@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Bill = require("../models/Bill");
 const Appointment = require("../models/Appointment");
 const { isNonEmptyString, isValidObjectId, toFiniteNumber } = require("../utils/validators");
+const { createNotification } = require("../utils/notify");
 
 const PAYMENT_STATUSES = ["PENDING", "PAID"];
 const PAYMENT_METHODS = ["CASH", "UPI", "CARD", "RAZORPAY", "WALLET", "OTHER"];
@@ -77,6 +78,13 @@ async function createBill(req, res) {
     });
 
     await bill.populate("customer", "name email phone");
+    await createNotification({
+      userId: appointmentData.customer,
+      title: "New Invoice Ready",
+      message: `Invoice of Rs. ${grandTotal} generated for your service. Pay via Razorpay or GarejX Money.`,
+      type: "BILL",
+      referenceId: bill._id
+    });
     res.status(201).json({ success: true, message: "Bill created", bill });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ success: false, message: "Bill already exists for this appointment" });
@@ -123,10 +131,21 @@ async function updatePayment(req, res) {
     }
   }
 
+  const wasPaid = bill.paymentStatus === "PAID";
   if (paymentStatus) bill.paymentStatus = paymentStatus;
   if (paymentMethod) bill.paymentMethod = paymentMethod;
   await bill.save();
   await bill.populate("customer", "name email phone");
+
+  if (!wasPaid && bill.paymentStatus === "PAID") {
+    await createNotification({
+      userId: bill.customer?._id || bill.customer,
+      title: "Invoice Paid",
+      message: `Payment of Rs. ${bill.grandTotal} received via ${bill.paymentMethod}.`,
+      type: "PAYMENT",
+      referenceId: bill._id
+    });
+  }
 
   res.json({ success: true, message: "Payment updated", bill });
 }

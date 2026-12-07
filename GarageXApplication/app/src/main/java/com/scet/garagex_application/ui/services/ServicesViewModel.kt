@@ -11,10 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-// =========================================================================
-// ServicesViewModel: Manages Service Catalog State & Search
-// =========================================================================
-
 data class ServicesUiState(
     val isLoading: Boolean = false,
     val services: List<ServiceDto> = emptyList(),

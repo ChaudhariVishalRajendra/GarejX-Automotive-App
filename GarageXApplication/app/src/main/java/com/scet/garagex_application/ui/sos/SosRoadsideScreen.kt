@@ -19,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.CreateSosRequest
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
 import com.scet.garagex_application.ui.theme.*
 import com.scet.garagex_application.ui.utils.FormValidators
 import kotlinx.coroutines.launch
@@ -35,6 +37,7 @@ import org.json.JSONObject
 fun SosRoadsideScreen(
     onNavigateBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var selectedIssue by remember { mutableStateOf("TOWING") }
     var userPhone by remember { mutableStateOf("9876543210") }
@@ -77,7 +80,7 @@ fun SosRoadsideScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp)
         ) {
-            // Hero SOS Alert Banner
+
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -127,7 +130,6 @@ fun SosRoadsideScreen(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 4 Breakdown Types
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -170,7 +172,6 @@ fun SosRoadsideScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Contact Phone Input
             OutlinedTextField(
                 value = userPhone,
                 onValueChange = {
@@ -197,7 +198,6 @@ fun SosRoadsideScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Notes
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it.take(500); errorMessage = null },
@@ -272,6 +272,7 @@ fun SosRoadsideScreen(
                                 )
                                 if (res.isSuccessful) {
                                     isDispatched = true
+                                    GarejXNotificationHelper.syncAndNotify(context)
                                 } else {
                                     val msg = try {
                                         val s = res.errorBody()?.string()

@@ -25,12 +25,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-// =========================================================================
-// BookingViewModel: Manages the 4-Step Service Booking Wizard
-// =========================================================================
-
 data class BookingUiState(
-    val currentStep: Int = 1, // 1: Vehicle, 2: Service, 3: Date, 4: Confirm
+    val currentStep: Int = 1,
     val vehicles: List<VehicleDto> = emptyList(),
     val services: List<ServiceDto> = emptyList(),
     val selectedVehicle: VehicleDto? = null,
@@ -87,11 +83,9 @@ class BookingViewModel : ViewModel() {
                     servicesDeferred.body()?.services?.filter { it.isActive != false } ?: emptyList()
                 } else emptyList()
 
-                // Pre-select active vehicle if set in DB, else latest added
                 val activeCar = vehiclesList.find { it.getEffectiveId() == userActiveId }
                     ?: vehiclesList.lastOrNull()
 
-                // Pre-select service based on ID or Category code
                 val preselectedService = when {
                     !preselectedServiceId.isNullOrBlank() -> servicesList.find { it.getEffectiveId() == preselectedServiceId }
                     !preselectedCategory.isNullOrBlank() -> {

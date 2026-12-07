@@ -32,14 +32,6 @@ import com.scet.garagex_application.data.remote.dto.BrandDto
 import com.scet.garagex_application.ui.theme.*
 import kotlinx.coroutines.launch
 
-/**
- * Screenshot 1: "Select Your Vehicle" Screen
- * Features:
- * - Back button with bold title "Select Your Vehicle"
- * - Sticky search bar: "Search by Make or Model or Brand"
- * - 4-Column adaptive grid of 32+ automotive brand logos
- * - On brand click -> triggers SelectModelSheet
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectBrandScreen(
@@ -108,7 +100,7 @@ fun SelectBrandScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
-            // Sticky Search Bar matching Screenshot 1
+
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -161,7 +153,7 @@ fun SelectBrandScreen(
                     CircularProgressIndicator(color = DeepBurgundyPrimary)
                 }
             } else {
-                // 4-Column Adaptive Grid matching Screenshot 1
+
                 val gridState = rememberLazyGridState()
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),

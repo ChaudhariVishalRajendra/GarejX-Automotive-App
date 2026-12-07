@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.scet.garagex_application.ui.components.drawLazyVerticalScrollbar
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -74,10 +75,6 @@ import com.scet.garagex_application.ui.theme.DeepBurgundy
 import com.scet.garagex_application.ui.theme.MutedSageGrey
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 
-// =========================================================================
-// BookingWizardScreen: 4-Step Interactive Service Booking Flow
-// =========================================================================
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingWizardScreen(
@@ -98,6 +95,7 @@ fun BookingWizardScreen(
 
     LaunchedEffect(uiState.isBookingSuccess) {
         if (uiState.isBookingSuccess && uiState.createdAppointmentId != null) {
+            GarejXNotificationHelper.syncAndNotify(context)
             onBookingSuccess(uiState.createdAppointmentId!!)
         }
     }
@@ -191,12 +189,11 @@ fun BookingWizardScreen(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // Step Progress Indicator
+
             WizardStepIndicator(currentStep = uiState.currentStep)
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Error banner if any
             if (uiState.errorMessage != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -269,7 +266,7 @@ fun BookingWizardScreen(
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = System.currentTimeMillis() + 86400000L, // default tomorrow
+            initialSelectedDateMillis = System.currentTimeMillis() + 86400000L,
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                     return FormValidators.isTodayOrFuturePickerDate(utcTimeMillis)
@@ -301,9 +298,6 @@ fun BookingWizardScreen(
     }
 }
 
-/**
- * Visual 4-Step Progress Indicator
- */
 @Composable
 fun WizardStepIndicator(currentStep: Int) {
     val steps = listOf("Vehicle", "Service", "Date", "Confirm")
@@ -363,9 +357,6 @@ fun WizardStepIndicator(currentStep: Int) {
     }
 }
 
-/**
- * Step 1: Select Registered Vehicle
- */
 @Composable
 fun Step1SelectVehicle(
     vehicles: List<VehicleDto>,
@@ -474,9 +465,6 @@ fun Step1SelectVehicle(
     }
 }
 
-/**
- * Step 2: Select Service Package
- */
 @Composable
 fun Step2SelectService(
     services: List<ServiceDto>,
@@ -555,9 +543,6 @@ fun Step2SelectService(
     }
 }
 
-/**
- * Step 3: Select Appointment Date
- */
 @Composable
 fun Step3SelectDate(
     formattedDate: String,
@@ -623,9 +608,6 @@ fun Step3SelectDate(
     }
 }
 
-/**
- * Step 4: Confirm Booking & Estimated Cost
- */
 @Composable
 fun Step4ConfirmBooking(
     vehicle: VehicleDto?,

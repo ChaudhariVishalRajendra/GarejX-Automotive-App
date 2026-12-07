@@ -31,11 +31,9 @@ import com.scet.garagex_application.data.remote.dto.WalletTopupRequest
 import com.scet.garagex_application.data.remote.dto.CreateSosRequest
 import com.scet.garagex_application.data.remote.dto.SosResponse
 import com.scet.garagex_application.data.remote.dto.ApplyPartnerRequest
+import com.scet.garagex_application.data.remote.dto.NotificationsResponse
 import com.scet.garagex_application.data.remote.dto.PartnerResponse
 import com.scet.garagex_application.data.remote.dto.UpdateActiveVehicleRequest
-import com.scet.garagex_application.data.remote.dto.SendOtpRequest
-import com.scet.garagex_application.data.remote.dto.VerifyOtpRequest
-import com.scet.garagex_application.data.remote.dto.FirebasePhoneLoginRequest
 import com.scet.garagex_application.data.remote.dto.PaymentConfigResponse
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderResponse
@@ -50,41 +48,13 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
-
-// =========================================================================
-// Retrofit API Service Interface
-// Retrofit automatically generates the HTTP networking code behind these
-// suspend functions.
-//
-// Why suspend functions:
-// They run asynchronously inside Kotlin Coroutines, so the UI thread is
-// never blocked while waiting for a server response.
-// =========================================================================
+import retrofit2.http.Query
 
 interface GarejXApiService {
-
-    // =========================================================================
-    // 1. Authentication Endpoints (/api/auth)
-    // =========================================================================
 
     @POST("auth/login")
     suspend fun login(
         @Body request: LoginRequest
-    ): Response<AuthResponse>
-
-    @POST("auth/otp/send")
-    suspend fun sendEmailOtp(
-        @Body request: SendOtpRequest
-    ): Response<ApiResponse>
-
-    @POST("auth/otp/verify")
-    suspend fun verifyEmailOtp(
-        @Body request: VerifyOtpRequest
-    ): Response<AuthResponse>
-
-    @POST("auth/firebase-phone")
-    suspend fun firebasePhoneLogin(
-        @Body request: FirebasePhoneLoginRequest
     ): Response<AuthResponse>
 
     @POST("auth/register")
@@ -94,10 +64,6 @@ interface GarejXApiService {
 
     @GET("auth/me")
     suspend fun getProfile(): Response<AuthResponse>
-
-    // =========================================================================
-    // 2. Vehicle Fleet Endpoints (/api/vehicles)
-    // =========================================================================
 
     @GET("vehicles")
     suspend fun getVehicles(): Response<VehiclesResponse>
@@ -112,10 +78,6 @@ interface GarejXApiService {
         @Path("id") id: String
     ): Response<ApiResponse>
 
-    // =========================================================================
-    // 3. Service Catalog Endpoints (/api/services)
-    // =========================================================================
-
     @GET("services")
     suspend fun getServices(): Response<ServicesResponse>
 
@@ -123,10 +85,6 @@ interface GarejXApiService {
     suspend fun getService(
         @Path("id") id: String
     ): Response<ServiceResponse>
-
-    // =========================================================================
-    // 4. Appointments & Booking Endpoints (/api/appointments)
-    // =========================================================================
 
     @GET("appointments")
     suspend fun getAppointments(): Response<AppointmentsResponse>
@@ -152,10 +110,6 @@ interface GarejXApiService {
         @Path("id") id: String
     ): Response<AppointmentResponse>
 
-    // =========================================================================
-    // 5. Invoicing & Bills Endpoints (/api/bills)
-    // =========================================================================
-
     @GET("bills")
     suspend fun getBills(): Response<BillsResponse>
 
@@ -175,26 +129,14 @@ interface GarejXApiService {
         @Body request: UpdatePaymentRequest
     ): Response<BillResponse>
 
-    // =========================================================================
-    // 6. Mechanic Workshop Endpoints (/api/mechanics)
-    // =========================================================================
-
     @GET("mechanics/dashboard")
     suspend fun getMechanicDashboard(): Response<MechanicDashboardResponse>
 
     @GET("mechanics/my-jobs")
     suspend fun getMyJobs(): Response<MechanicJobsResponse>
 
-    // =========================================================================
-    // 7. Garage Info Endpoints (/api/garages)
-    // =========================================================================
-
     @GET("garages")
     suspend fun getGarage(): Response<GarageResponse>
-
-    // =========================================================================
-    // 8. Super-App Endpoints (Screenshots 1 to 5)
-    // =========================================================================
 
     @GET("brands")
     suspend fun getBrands(): Response<BrandsResponse>
@@ -233,10 +175,6 @@ interface GarejXApiService {
         @Body request: UpdateActiveVehicleRequest
     ): Response<ApiResponse>
 
-    // =========================================================================
-    // 9. Payments & Razorpay Verification Endpoints (/api/payments)
-    // =========================================================================
-
     @GET("payments/config")
     suspend fun getPaymentConfig(): Response<PaymentConfigResponse>
 
@@ -254,4 +192,20 @@ interface GarejXApiService {
     suspend fun payWithWallet(
         @Body request: WalletPayRequest
     ): Response<VerifyPaymentResponse>
+
+    @GET("notifications")
+    suspend fun getNotifications(): Response<NotificationsResponse>
+
+    @GET("notifications/pending")
+    suspend fun getPendingNotifications(
+        @Query("markDelivered") markDelivered: Boolean = true
+    ): Response<NotificationsResponse>
+
+    @PATCH("notifications/{id}/read")
+    suspend fun markNotificationRead(
+        @Path("id") id: String
+    ): Response<NotificationsResponse>
+
+    @PATCH("notifications/read-all")
+    suspend fun markAllNotificationsRead(): Response<NotificationsResponse>
 }

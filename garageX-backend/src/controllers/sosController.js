@@ -1,5 +1,6 @@
 const SOSRequest = require("../models/SOSRequest");
 const { isValidIndianPhone, toFiniteNumber } = require("../utils/validators");
+const { createNotification } = require("../utils/notify");
 
 const ISSUE_TYPES = ["TOWING", "FLAT_TYRE", "BATTERY_JUMPSTART", "EMERGENCY_FUEL", "OTHER"];
 
@@ -38,6 +39,14 @@ exports.createSOS = async (req, res) => {
       locationName: typeof locationName === "string" && locationName.trim() ? locationName.trim().slice(0, 200) : "Current Roadside Location",
       issueType: resolvedIssueType,
       notes: cleanNotes
+    });
+
+    await createNotification({
+      userId: req.user._id || req.user.id,
+      title: "Emergency SOS Dispatched",
+      message: `Roadside assistance (${resolvedIssueType.replace("_", " ")}) dispatched. Support will call ${phone.trim()}.`,
+      type: "SOS",
+      referenceId: sos._id
     });
 
     res.status(201).json({

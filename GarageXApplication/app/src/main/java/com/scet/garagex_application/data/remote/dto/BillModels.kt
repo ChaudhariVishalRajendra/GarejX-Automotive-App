@@ -2,14 +2,6 @@ package com.scet.garagex_application.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// =========================================================================
-// Bill & Invoice Data Transfer Objects (DTOs)
-// Represents workshop receipts, spare parts breakdown, and payments (/api/bills)
-// =========================================================================
-
-/**
- * Line item in a bill (Spare part or labor charge)
- */
 data class BillItemDto(
     @SerializedName("name")
     val name: String,
@@ -24,12 +16,9 @@ data class BillItemDto(
     val total: Double? = null
 )
 
-/**
- * Payload sent by mechanic or admin to generate a bill: POST /api/bills
- */
 data class CreateBillRequest(
     @SerializedName("appointment")
-    val appointment: String, // Appointment ObjectId
+    val appointment: String,
 
     @SerializedName("items")
     val items: List<BillItemDto>,
@@ -41,12 +30,9 @@ data class CreateBillRequest(
     val discount: Double = 0.0,
 
     @SerializedName("paymentMethod")
-    val paymentMethod: String = "CASH" // "CASH", "UPI", "CARD"
+    val paymentMethod: String = "CASH"
 )
 
-/**
- * Detailed Bill model returned by backend
- */
 data class BillDto(
     @SerializedName("_id")
     val id: String?,
@@ -73,10 +59,10 @@ data class BillDto(
     val grandTotal: Double?,
 
     @SerializedName("paymentStatus")
-    val paymentStatus: String?, // "PENDING", "PAID"
+    val paymentStatus: String?,
 
     @SerializedName("paymentMethod")
-    val paymentMethod: String?, // "CASH", "UPI", "CARD"
+    val paymentMethod: String?,
 
     @SerializedName("createdAt")
     val createdAt: String?
@@ -85,9 +71,6 @@ data class BillDto(
     fun isPaid(): Boolean = paymentStatus.equals("PAID", ignoreCase = true)
 }
 
-/**
- * Response for GET /api/bills: { success: true, count: 2, bills: [...] }
- */
 data class BillsResponse(
     @SerializedName("success")
     val success: Boolean,
@@ -99,9 +82,6 @@ data class BillsResponse(
     val bills: List<BillDto>
 )
 
-/**
- * Response for single bill: GET /api/bills/:id
- */
 data class BillResponse(
     @SerializedName("success")
     val success: Boolean,
@@ -110,12 +90,9 @@ data class BillResponse(
     val bill: BillDto?
 )
 
-/**
- * Payload to update payment status: PATCH /api/bills/:id/payment
- */
 data class UpdatePaymentRequest(
     @SerializedName("paymentStatus")
-    val paymentStatus: String, // "PAID"
+    val paymentStatus: String,
 
     @SerializedName("paymentMethod")
     val paymentMethod: String = "UPI"

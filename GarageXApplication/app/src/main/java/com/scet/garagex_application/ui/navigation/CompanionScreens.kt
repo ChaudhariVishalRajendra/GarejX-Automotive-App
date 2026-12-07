@@ -1,5 +1,7 @@
 package com.scet.garagex_application.ui.navigation
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -25,6 +27,7 @@ import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
 import com.scet.garagex_application.data.remote.dto.StoreOrderItemPayload
 import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
 import com.scet.garagex_application.data.remote.dto.WalletPayRequest
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
 import com.scet.garagex_application.ui.theme.*
 import com.scet.garagex_application.ui.utils.RazorpayPaymentBridge
 import com.scet.garagex_application.ui.utils.findActivity
@@ -34,6 +37,8 @@ import org.json.JSONObject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HelpScreen() {
+    val context = LocalContext.current
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -72,7 +77,17 @@ fun HelpScreen() {
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
-                            onClick = {},
+                            onClick = {
+                                val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:+919876543210"))
+                                runCatching { context.startActivity(dialIntent) }
+                                    .onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "Unable to open phone dialer",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary)
                         ) {
@@ -226,6 +241,7 @@ fun GoStoreScreen() {
                                                 val oid = res.body()?.storeOrderId?.takeLast(6)?.uppercase() ?: "OK"
                                                 cart.clear()
                                                 orderBanner = "✓ Order #$oid placed via GarejX Wallet!"
+                                                GarejXNotificationHelper.syncAndNotify(context)
                                             } else {
                                                 val raw = res.errorBody()?.string()
                                                 errorBanner = try {
@@ -283,6 +299,7 @@ fun GoStoreScreen() {
                                                                     val oid = vRes.body()?.storeOrderId?.takeLast(6)?.uppercase() ?: "OK"
                                                                     cart.clear()
                                                                     orderBanner = "✓ Order #$oid confirmed via Razorpay!"
+                                                                    GarejXNotificationHelper.syncAndNotify(context)
                                                                 } else {
                                                                     errorBanner = "Payment verification failed."
                                                                 }

@@ -25,18 +25,6 @@ import com.scet.garagex_application.ui.theme.WarmCreamBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
-// =========================================================================
-// Splash Screen Composable
-//
-// What it does:
-// 1. Shows the brand logo with a smooth subtle entrance pulse.
-// 2. Checks TokenManager (DataStore) in the background.
-// 3. Automatically routes:
-//    - Logged in Customer -> Customer Home
-//    - Logged in Mechanic -> Mechanic Workspace
-//    - Not logged in     -> Login Screen
-// =========================================================================
-
 @Composable
 fun SplashScreen(
     onNavigateToLogin: () -> Unit,
@@ -46,7 +34,6 @@ fun SplashScreen(
     val context = LocalContext.current
     val tokenManager = TokenManager(context.applicationContext)
 
-    // Animation scale for logo pulse
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val scale = infiniteTransition.animateFloat(
         initialValue = 0.95f,
@@ -58,9 +45,8 @@ fun SplashScreen(
         label = "scale"
     )
 
-    // LaunchedEffect runs once when this Composable enters the composition
     LaunchedEffect(Unit) {
-        // Minimum splash delay for brand presentation
+
         delay(1200)
 
         val savedToken = tokenManager.getToken().first()
@@ -86,7 +72,7 @@ fun SplashScreen(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Branded Emblem Logo
+
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(id = com.scet.garagex_application.R.drawable.ic_garejx_logo),
                 contentDescription = "GarejX Emblem",

@@ -2,11 +2,6 @@ package com.scet.garagex_application.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// =========================================================================
-// Super-App Master Catalog & Hub DTOs (Screenshots 1 to 5)
-// =========================================================================
-
-// --- 1. Brands (Screenshot 1) ---
 data class BrandDto(
     @SerializedName("_id")
     val id: String,
@@ -38,7 +33,6 @@ data class BrandsResponse(
     val brands: List<BrandDto>
 )
 
-// --- 2. Vehicle Models (Screenshot 2) ---
 data class VehicleModelDto(
     @SerializedName("_id")
     val id: String,
@@ -79,7 +73,6 @@ data class VehicleModelsResponse(
     val models: List<VehicleModelDto>
 )
 
-// --- 3. Service Categories (Screenshot 4) ---
 data class ServiceCategoryDto(
     @SerializedName("_id")
     val id: String?,
@@ -117,7 +110,6 @@ data class ServiceCategoriesResponse(
     val categories: List<ServiceCategoryDto>
 )
 
-// --- 4. Promo Banners (Screenshot 4) ---
 data class BannerDto(
     @SerializedName("_id")
     val id: String?,
@@ -152,7 +144,6 @@ data class BannersResponse(
     val banners: List<BannerDto>
 )
 
-// --- 5. GarejX Money & Wallet (Screenshot 5) ---
 data class WalletTransactionDto(
     @SerializedName("_id")
     val id: String?,
@@ -161,7 +152,7 @@ data class WalletTransactionDto(
     val amount: Double,
 
     @SerializedName("type")
-    val type: String, // "CREDIT", "DEBIT"
+    val type: String,
 
     @SerializedName("description")
     val description: String,
@@ -198,7 +189,6 @@ data class WalletTopupRequest(
     val description: String = "Wallet Recharge"
 )
 
-// --- 6. Roadside SOS ---
 data class CreateSosRequest(
     @SerializedName("phone")
     val phone: String,
@@ -227,7 +217,6 @@ data class SosResponse(
     val message: String
 )
 
-// --- 7. Partner Registration ---
 data class ApplyPartnerRequest(
     @SerializedName("fullName")
     val fullName: String,
@@ -257,4 +246,44 @@ data class PartnerResponse(
 
     @SerializedName("message")
     val message: String
+)
+
+data class NotificationDto(
+    @SerializedName("_id")
+    val id: String = "",
+
+    @SerializedName("title")
+    val title: String = "",
+
+    @SerializedName("message")
+    val message: String = "",
+
+    @SerializedName("type")
+    val type: String = "SYSTEM",
+
+    @SerializedName("referenceId")
+    val referenceId: String = "",
+
+    @SerializedName("isRead")
+    val isRead: Boolean = false,
+
+    @SerializedName("createdAt")
+    val createdAt: String? = null
+)
+
+data class NotificationsResponse(
+    @SerializedName("success")
+    val success: Boolean = false,
+
+    @SerializedName("unreadCount")
+    val unreadCount: Int = 0,
+
+    @SerializedName("count")
+    val count: Int = 0,
+
+    @SerializedName("notifications")
+    val notifications: List<NotificationDto> = emptyList(),
+
+    @SerializedName("message")
+    val message: String? = null
 )

@@ -2,17 +2,6 @@ package com.scet.garagex_application.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// =========================================================================
-// Vehicle Data Transfer Objects (DTOs)
-// These models represent the JSON payloads for the /api/vehicles endpoints.
-//
-// Why @SerializedName:
-// Ensures that Proguard/R8 does not rename JSON keys during release builds.
-// =========================================================================
-
-/**
- * Payload sent to POST /api/vehicles to register a new car/bike
- */
 data class CreateVehicleRequest(
     @SerializedName("vehicleNumber")
     val vehicleNumber: String,
@@ -24,7 +13,7 @@ data class CreateVehicleRequest(
     val model: String,
 
     @SerializedName("fuelType")
-    val fuelType: String, // "PETROL", "DIESEL", "CNG", "ELECTRIC", "HYBRID"
+    val fuelType: String,
 
     @SerializedName("manufacturingYear")
     val manufacturingYear: Int?,
@@ -39,9 +28,6 @@ data class CreateVehicleRequest(
     val carImageUrl: String? = null
 )
 
-/**
- * Individual Vehicle returned by backend
- */
 data class VehicleDto(
     @SerializedName("_id")
     val id: String?,
@@ -76,9 +62,6 @@ data class VehicleDto(
     fun getEffectiveId(): String = id ?: ""
 }
 
-/**
- * Response for GET /api/vehicles: { success: true, count: 2, vehicles: [...] }
- */
 data class VehiclesResponse(
     @SerializedName("success")
     val success: Boolean,
@@ -90,9 +73,6 @@ data class VehiclesResponse(
     val vehicles: List<VehicleDto>
 )
 
-/**
- * Response for POST /api/vehicles: { success: true, message: "...", vehicle: {...} }
- */
 data class VehicleResponse(
     @SerializedName("success")
     val success: Boolean,
