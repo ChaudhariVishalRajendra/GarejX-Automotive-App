@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
 import { PageHead, SearchBox, Modal, Select, Badge, Empty, ErrorBox } from "../components/UI";
-import { UserCog, RefreshCw } from "lucide-react";
+import { UserCog, RefreshCw, Trash2 } from "lucide-react";
 
-const TERMINAL_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
+const ASSIGN_BLOCKED_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+
+function getIstDayKey(dateInput) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function isPastAppointmentDate(dateInput) {
+  const apptDay = getIstDayKey(dateInput);
+  const todayDay = getIstDayKey(new Date());
+  return Boolean(apptDay && todayDay && apptDay < todayDay);
+}
 
 export default function AppointmentsPage() {
   const [d, setD] = useState([]);
@@ -33,7 +45,10 @@ export default function AppointmentsPage() {
   async function assign(e) {
     e.preventDefault();
     setError("");
-    if (TERMINAL_STATUSES.includes(modal?.status)) {
+    if (isPastAppointmentDate(modal?.appointmentDate)) {
+      return setError("Cannot assign a mechanic to a past-date appointment.");
+    }
+    if (ASSIGN_BLOCKED_STATUSES.includes(modal?.status)) {
       return setError(`Cannot assign a mechanic to a ${modal.status} appointment.`);
     }
     try {
@@ -44,6 +59,19 @@ export default function AppointmentsPage() {
       await load();
     } catch (e) {
       setError(e.response?.data?.message || "Assignment failed");
+    }
+  }
+
+  async function removeAppointment(appt) {
+    if (!confirm(`Delete ${appt.customer?.name || "customer"}'s ${appt.service?.name || "service"} booking permanently?`)) {
+      return;
+    }
+    setError("");
+    try {
+      await api.delete(`/appointments/${appt._id}`);
+      await load();
+    } catch (e) {
+      setError(e.response?.data?.message || "Delete failed");
     }
   }
 
@@ -69,22 +97,41 @@ export default function AppointmentsPage() {
                   </thead>
                   <tbody>
                     {f.map((a) => {
-                      const isLocked = TERMINAL_STATUSES.includes(a.status);
+                      const isPast = isPastAppointmentDate(a.appointmentDate);
+                      const isLocked = ASSIGN_BLOCKED_STATUSES.includes(a.status) || isPast;
+                      const lockReason = isPast
+                        ? "Past date — mechanic cannot be assigned"
+                        : ASSIGN_BLOCKED_STATUSES.includes(a.status)
+                          ? `Cannot assign on ${a.status} appointment`
+                          : "Assign mechanic";
                       return (
                         <tr key={a._id}>
                           <td><b>{a.customer?.name || "—"}</b><small>{a.customer?.phone || a.customer?.email || ""}</small></td>
                           <td><b>{a.vehicle?.vehicleNumber || "—"}</b><small>{a.service?.name || "—"}</small></td>
-                          <td>{new Date(a.appointmentDate).toLocaleString()}</td>
-                          <td>{a.mechanic?.name || <span className="muted">Unassigned</span>}</td>
-                          <td><Badge type={a.status}>{a.status.replaceAll("_", " ")}</Badge></td>
                           <td>
+                            {new Date(a.appointmentDate).toLocaleDateString()}
+                            {isPast && <small style={{ color: "#bd4352" }}>Past Date</small>}
+                          </td>
+                          <td>{a.mechanic?.name || <span className="muted">Unassigned</span>}</td>
+                          <td>
+                            <Badge type={a.status}>{a.status.replaceAll("_", " ")}</Badge>
+                            {a.mechanicNotes && <small>{a.mechanicNotes}</small>}
+                          </td>
+                          <td className="row-actions">
                             <button
                               className="secondary sm"
                               disabled={isLocked}
-                              title={isLocked ? `Cannot assign on ${a.status} appointment` : "Assign mechanic"}
+                              title={lockReason}
                               onClick={() => { setError(""); setModal(a); }}
                             >
                               <UserCog size={15} /> Assign
+                            </button>
+                            <button
+                              className="icon-btn danger"
+                              title="Delete service appointment"
+                              onClick={() => removeAppointment(a)}
+                            >
+                              <Trash2 size={15} />
                             </button>
                           </td>
                         </tr>

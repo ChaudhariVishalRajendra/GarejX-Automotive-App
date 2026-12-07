@@ -18,14 +18,16 @@ async function getMyJobs(req, res) {
 }
 
 async function getDashboard(req, res) {
-  const [pending, assigned, inProgress, completed] = await Promise.all([
+  const [pending, assigned, accepted, inProgress, completed, rejected] = await Promise.all([
     Appointment.countDocuments({ mechanic: req.user._id, status: "PENDING" }),
     Appointment.countDocuments({ mechanic: req.user._id, status: "ASSIGNED" }),
+    Appointment.countDocuments({ mechanic: req.user._id, status: "ACCEPTED" }),
     Appointment.countDocuments({ mechanic: req.user._id, status: "IN_PROGRESS" }),
-    Appointment.countDocuments({ mechanic: req.user._id, status: "COMPLETED" })
+    Appointment.countDocuments({ mechanic: req.user._id, status: "COMPLETED" }),
+    Appointment.countDocuments({ mechanic: req.user._id, status: "REJECTED" })
   ]);
 
-  res.json({ success: true, stats: { pending, assigned, inProgress, completed } });
+  res.json({ success: true, stats: { pending, assigned, accepted, inProgress, completed, rejected } });
 }
 
 module.exports = { getMechanics, getMyJobs, getDashboard };

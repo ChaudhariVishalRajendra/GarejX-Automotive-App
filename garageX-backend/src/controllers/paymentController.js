@@ -8,10 +8,28 @@ const Service = require("../models/Service");
 const User = require("../models/User");
 const WalletTransaction = require("../models/WalletTransaction");
 const StoreOrder = require("../models/StoreOrder");
-const { isValidObjectId, isStartOfTodayOrLater, isNonEmptyString, toFiniteNumber } = require("../utils/validators");
+const {
+  isValidObjectId,
+  isStartOfTodayOrLater,
+  isNonEmptyString,
+  toFiniteNumber,
+  getIstDayBounds
+} = require("../utils/validators");
 const { createNotification } = require("../utils/notify");
 
 const PURPOSES = ["BILL", "WALLET", "BOOKING", "GOSTORE"];
+const BOOKING_TERMINAL_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
+
+async function hasExistingActiveBookingOnDay(vehicleId, dateInput) {
+  const bounds = getIstDayBounds(dateInput);
+  if (!bounds) return { conflict: false, dayKey: "" };
+  const existing = await Appointment.findOne({
+    vehicle: vehicleId,
+    appointmentDate: { $gte: bounds.start, $lte: bounds.end },
+    status: { $nin: BOOKING_TERMINAL_STATUSES }
+  });
+  return { conflict: Boolean(existing), dayKey: bounds.dayKey };
+}
 
 function getRazorpayClient() {
   const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
@@ -106,6 +124,13 @@ async function createOrder(req, res) {
         if (!veh) return res.status(400).json({ success: false, message: "Vehicle not found for this user" });
         const svc = await Service.findOne({ _id: service, isActive: true });
         if (!svc) return res.status(400).json({ success: false, message: "Active service not found" });
+        const dupCheck = await hasExistingActiveBookingOnDay(vehicle, parsedDate);
+        if (dupCheck.conflict) {
+          return res.status(409).json({
+            success: false,
+            message: `This vehicle already has an active service booked on ${dupCheck.dayKey}. Only one service per car per day is allowed.`
+          });
+        }
         finalAmount = svc.price;
         metadata = {
           booking: {
@@ -371,6 +396,13 @@ async function payWithWallet(req, res) {
       if (!veh) return res.status(400).json({ success: false, message: "Vehicle not found for this user" });
       const svc = await Service.findOne({ _id: service, isActive: true });
       if (!svc) return res.status(400).json({ success: false, message: "Active service not found" });
+      const dupCheck = await hasExistingActiveBookingOnDay(vehicle, parsedDate);
+      if (dupCheck.conflict) {
+        return res.status(409).json({
+          success: false,
+          message: `This vehicle already has an active service booked on ${dupCheck.dayKey}. Only one service per car per day is allowed.`
+        });
+      }
       finalAmount = svc.price;
       metadata = {
         booking: {

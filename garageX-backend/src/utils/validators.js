@@ -69,12 +69,34 @@ function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function isStartOfTodayOrLater(dateInput) {
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function getIstDayKey(dateInput) {
   const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return d.getTime() >= today.getTime();
+  if (Number.isNaN(d.getTime())) return "";
+  return new Date(d.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function getTodayIstKey() {
+  return getIstDayKey(new Date());
+}
+
+function getIstDayBounds(dateInput) {
+  const key = getIstDayKey(dateInput);
+  if (!key) return null;
+  const startUtcMs = Date.parse(`${key}T00:00:00.000Z`) - IST_OFFSET_MS;
+  const endUtcMs = startUtcMs + 24 * 60 * 60 * 1000 - 1;
+  return {
+    dayKey: key,
+    start: new Date(startUtcMs),
+    end: new Date(endUtcMs)
+  };
+}
+
+function isStartOfTodayOrLater(dateInput) {
+  const key = getIstDayKey(dateInput);
+  if (!key) return false;
+  return key >= getTodayIstKey();
 }
 
 module.exports = {
@@ -94,5 +116,8 @@ module.exports = {
   toFiniteNumber,
   isValidObjectId,
   escapeRegex,
+  getIstDayKey,
+  getTodayIstKey,
+  getIstDayBounds,
   isStartOfTodayOrLater
 };

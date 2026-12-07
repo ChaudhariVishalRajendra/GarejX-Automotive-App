@@ -80,12 +80,21 @@ async function updateUser(req, res) {
       }
       user.profileImage = typeof req.body.profileImage === "string" ? req.body.profileImage.trim() : "";
     }
-    if (req.body.role !== undefined) {
+    if (req.body.role !== undefined && req.body.role !== user.role) {
       if (!ROLES.includes(req.body.role)) return res.status(400).json({ success: false, message: "Invalid role" });
-      if (req.params.id === req.user._id.toString() && req.body.role !== user.role) {
+      if (user.role === "USER") {
+        return res.status(403).json({
+          success: false,
+          message: "A customer registered as USER cannot become a Mechanic or Admin. Admin must create a dedicated Mechanic account."
+        });
+      }
+      if (req.params.id === req.user._id.toString()) {
         return res.status(400).json({ success: false, message: "You cannot change your own role" });
       }
-      user.role = req.body.role;
+      return res.status(403).json({
+        success: false,
+        message: "Account roles cannot be changed once created. Add a new staff account instead."
+      });
     }
 
     await user.save();
@@ -112,4 +121,9 @@ async function deleteUser(req, res) {
   res.json({ success: true, message: "User deleted" });
 }
 
-module.exports = { getUsers, getUser, createStaff, updateUser, deleteUser };
+async function createMechanic(req, res) {
+  req.body = { ...req.body, role: "MECHANIC" };
+  return createStaff(req, res);
+}
+
+module.exports = { getUsers, getUser, createStaff, createMechanic, updateUser, deleteUser };

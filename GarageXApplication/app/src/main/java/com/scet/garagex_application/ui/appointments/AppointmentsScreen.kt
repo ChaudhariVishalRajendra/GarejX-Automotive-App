@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.EventNote
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -90,6 +91,15 @@ fun AppointmentsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
+                            tint = WarmCreamBeige
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.loadAppointments(context) }) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh",
                             tint = WarmCreamBeige
                         )
                     }
@@ -269,6 +279,14 @@ fun AppointmentItemCard(
                 fontWeight = FontWeight.SemiBold
             )
 
+            if (!appointment.mechanic?.name.isNullOrBlank()) {
+                Text(
+                    text = "Mechanic: ${appointment.mechanic?.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DeepBurgundy
+                )
+            }
+
             Spacer(modifier = Modifier.height(8.dp))
 
             Row(
@@ -293,7 +311,7 @@ fun AppointmentItemCard(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "View Tracker",
+                        text = "View Progress",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = DeepBurgundy
@@ -317,9 +335,10 @@ fun AppointmentStatusBadge(status: String) {
         "PENDING" -> StatusPending.copy(alpha = 0.15f) to StatusPending
         "CONFIRMED" -> Color(0xFF1976D2).copy(alpha = 0.15f) to Color(0xFF1976D2)
         "ASSIGNED" -> Color(0xFF7B1FA2).copy(alpha = 0.15f) to Color(0xFF7B1FA2)
+        "ACCEPTED" -> Color(0xFF1565C0).copy(alpha = 0.15f) to Color(0xFF1565C0)
         "IN_PROGRESS" -> StatusInProgress.copy(alpha = 0.15f) to StatusInProgress
         "COMPLETED" -> StatusCompleted.copy(alpha = 0.15f) to StatusCompleted
-        "CANCELLED" -> Color.Red.copy(alpha = 0.15f) to Color.Red
+        "CANCELLED", "REJECTED" -> Color.Red.copy(alpha = 0.15f) to Color.Red
         else -> MutedSageGrey.copy(alpha = 0.15f) to MutedSageGrey
     }
 

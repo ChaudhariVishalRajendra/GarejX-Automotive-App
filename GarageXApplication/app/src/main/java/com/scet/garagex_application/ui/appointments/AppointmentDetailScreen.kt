@@ -2,6 +2,7 @@ package com.scet.garagex_application.ui.appointments
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
+import kotlinx.coroutines.delay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,7 +77,16 @@ fun AppointmentDetailScreen(
     var showCancelDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(appointmentId) {
-        viewModel.loadAppointmentDetail(context, appointmentId)
+        while (true) {
+            viewModel.loadAppointmentDetail(context, appointmentId)
+            delay(20_000L)
+        }
+    }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
+        }
     }
 
     val appt = uiState.currentDetail
@@ -94,6 +106,15 @@ fun AppointmentDetailScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
+                            tint = WarmCreamBeige
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.loadAppointmentDetail(context, appointmentId) }) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh Progress",
                             tint = WarmCreamBeige
                         )
                     }
@@ -280,7 +301,8 @@ fun AppointmentDetailScreen(
                 }
 
                 val status = appt.getEffectiveStatus()
-                if (status == "PENDING" || status == "CONFIRMED") {
+                val canCancel = appt.mechanic == null && (status == "PENDING" || status == "CONFIRMED")
+                if (canCancel) {
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
@@ -294,6 +316,21 @@ fun AppointmentDetailScreen(
                             Icon(imageVector = Icons.Default.Cancel, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Cancel Appointment")
+                        }
+                    }
+                } else if (status == "ASSIGNED" || status == "ACCEPTED" || status == "IN_PROGRESS") {
+                    item {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Mechanic is assigned — cancellation is no longer available.",
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedSageGrey
+                            )
                         }
                     }
                 }
@@ -333,6 +370,7 @@ fun VerticalStatusStepper(currentStatus: String) {
         "PENDING" to "Booking Placed",
         "CONFIRMED" to "Confirmed by Garage",
         "ASSIGNED" to "Mechanic Assigned",
+        "ACCEPTED" to "Accepted by Mechanic",
         "IN_PROGRESS" to "Vehicle Under Repair in Bay",
         "COMPLETED" to "Repairs Completed / Ready for Pickup"
     )
@@ -341,13 +379,14 @@ fun VerticalStatusStepper(currentStatus: String) {
         "PENDING" -> 0
         "CONFIRMED" -> 1
         "ASSIGNED" -> 2
-        "IN_PROGRESS" -> 3
-        "COMPLETED" -> 4
-        "CANCELLED" -> -1
+        "ACCEPTED" -> 3
+        "IN_PROGRESS" -> 4
+        "COMPLETED" -> 5
+        "CANCELLED", "REJECTED" -> -1
         else -> 0
     }
 
-    if (currentStatus == "CANCELLED") {
+    if (currentStatus == "CANCELLED" || currentStatus == "REJECTED") {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(vertical = 8.dp)
@@ -368,7 +407,11 @@ fun VerticalStatusStepper(currentStatus: String) {
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = "Appointment has been cancelled.",
+                text = if (currentStatus == "REJECTED") {
+                    "Service request was rejected by the assigned mechanic."
+                } else {
+                    "Appointment has been cancelled."
+                },
                 color = Color.Red,
                 fontWeight = FontWeight.Bold
             )

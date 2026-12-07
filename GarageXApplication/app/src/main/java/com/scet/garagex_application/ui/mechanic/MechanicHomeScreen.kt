@@ -29,11 +29,17 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,6 +103,7 @@ fun MechanicHomeScreen(
     val tokenManager = remember { TokenManager(context.applicationContext) }
 
     var showCompleteDialog by remember { mutableStateOf<AppointmentDto?>(null) }
+    var showRejectDialog by remember { mutableStateOf<AppointmentDto?>(null) }
     var showBillDialog by remember { mutableStateOf<AppointmentDto?>(null) }
     var unreadNotificationsCount by remember { mutableIntStateOf(0) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
@@ -125,6 +132,12 @@ fun MechanicHomeScreen(
     LaunchedEffect(uiState.actionSuccessMessage) {
         uiState.actionSuccessMessage?.let {
             Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -297,6 +310,8 @@ fun MechanicHomeScreen(
                     items(uiState.jobs, key = { it.getEffectiveId() }) { job ->
                         MechanicJobItemCard(
                             job = job,
+                            onAcceptJob = { viewModel.acceptJob(context, job.getEffectiveId()) },
+                            onOpenRejectDialog = { showRejectDialog = job },
                             onStartJob = { viewModel.startServicing(context, job.getEffectiveId()) },
                             onOpenFinishDialog = { showCompleteDialog = job },
                             onOpenBillDialog = { showBillDialog = job }
@@ -314,6 +329,17 @@ fun MechanicHomeScreen(
             onConfirm = { notes, cost ->
                 viewModel.completeServicing(context, job.getEffectiveId(), notes, cost)
                 showCompleteDialog = null
+            }
+        )
+    }
+
+    showRejectDialog?.let { job ->
+        RejectJobDialog(
+            job = job,
+            onDismiss = { showRejectDialog = null },
+            onConfirm = { reason ->
+                viewModel.rejectJob(context, job.getEffectiveId(), reason)
+                showRejectDialog = null
             }
         )
     }
@@ -385,9 +411,29 @@ fun StatMetricCard(
     }
 }
 
+private fun isAppointmentScheduledForToday(isoDate: String?): Boolean {
+    if (isoDate.isNullOrBlank()) return false
+    return try {
+        val ist = TimeZone.getTimeZone("Asia/Kolkata")
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = ist }
+        val todayStr = dayFmt.format(Date())
+        val parsed = runCatching {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }.parse(isoDate)
+        }.getOrNull()
+        val apptDayStr = if (parsed != null) dayFmt.format(parsed) else isoDate.take(10)
+        apptDayStr == todayStr
+    } catch (_: Exception) {
+        false
+    }
+}
+
 @Composable
 fun MechanicJobItemCard(
     job: AppointmentDto,
+    onAcceptJob: () -> Unit,
+    onOpenRejectDialog: () -> Unit,
     onStartJob: () -> Unit,
     onOpenFinishDialog: () -> Unit,
     onOpenBillDialog: () -> Unit
@@ -468,12 +514,54 @@ fun MechanicJobItemCard(
                 }
             }
 
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Service: ${job.service?.name ?: "Car Service"} • Date: ${job.appointmentDate?.take(10) ?: "N/A"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MutedSageGrey
+            )
+
             Spacer(modifier = Modifier.height(14.dp))
 
             when (job.getEffectiveStatus()) {
                 "ASSIGNED" -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenRejectDialog,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
+                        ) {
+                            Icon(imageVector = Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Reject", fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = onAcceptJob,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StatusCompleted,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(imageVector = Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Accept", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                "ACCEPTED" -> {
+                    val isToday = isAppointmentScheduledForToday(job.appointmentDate)
                     Button(
                         onClick = onStartJob,
+                        enabled = isToday,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -484,6 +572,29 @@ fun MechanicJobItemCard(
                         Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Start Servicing in Bay", fontWeight = FontWeight.Bold)
+                    }
+                    if (!isToday) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Scheduled for ${job.appointmentDate?.take(10) ?: "future date"} — work starts on appointment date.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+
+                "REJECTED" -> {
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Declined${if (!job.mechanicNotes.isNullOrBlank()) ": ${job.mechanicNotes}" else ""}",
+                            modifier = Modifier.padding(10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
 
@@ -517,6 +628,60 @@ fun MechanicJobItemCard(
             }
         }
     }
+}
+
+@Composable
+fun RejectJobDialog(
+    job: AppointmentDto,
+    onDismiss: () -> Unit,
+    onConfirm: (reason: String) -> Unit
+) {
+    var reason by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reject Service Request") },
+        text = {
+            Column {
+                Text(
+                    text = "Share a reason for declining ${job.vehicle?.brand ?: "car"} (${job.vehicle?.vehicleNumber ?: ""}).",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it.take(300) },
+                    label = { Text("Reason (Optional)") },
+                    placeholder = { Text("e.g. Bay full on selected slot") },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        focusedBorderColor = DeepBurgundy,
+                        cursorColor = DeepBurgundy
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(reason) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Reject Job", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable

@@ -22,7 +22,14 @@ function userResponse(user) {
 
 async function register(req, res) {
   try {
-    const { name, email, phone, password } = req.body;
+    const { name, email, phone, password, role } = req.body;
+
+    if (role !== undefined && String(role).trim().toUpperCase() !== "USER") {
+      return res.status(403).json({
+        success: false,
+        message: "Self-registration is only for Customers. Only an Admin can add Mechanics."
+      });
+    }
 
     if (!isNonEmptyString(name, 2, 100)) {
       return res.status(400).json({ success: false, message: "Name must be at least 2 characters" });
@@ -48,7 +55,8 @@ async function register(req, res) {
       name: name.trim(),
       email: cleanEmail,
       phone: phone.trim(),
-      password: hashedPassword
+      password: hashedPassword,
+      role: "USER"
     });
 
     await createNotification({

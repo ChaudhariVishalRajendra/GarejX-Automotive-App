@@ -3,7 +3,15 @@ const Appointment = require("../models/Appointment");
 const Vehicle = require("../models/Vehicle");
 const Service = require("../models/Service");
 const User = require("../models/User");
-const { isValidObjectId, isStartOfTodayOrLater, toFiniteNumber } = require("../utils/validators");
+const Bill = require("../models/Bill");
+const {
+  isValidObjectId,
+  isStartOfTodayOrLater,
+  toFiniteNumber,
+  getIstDayKey,
+  getTodayIstKey,
+  getIstDayBounds
+} = require("../utils/validators");
 const { createNotification } = require("../utils/notify");
 
 const populate = [
@@ -13,8 +21,9 @@ const populate = [
   { path: "mechanic", select: "name email phone" }
 ];
 
-const ALLOWED_STATUSES = ["PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"];
+const ALLOWED_STATUSES = ["PENDING", "CONFIRMED", "ASSIGNED", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"];
 const TERMINAL_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
+const ASSIGN_BLOCKED_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
 
 async function createAppointment(req, res) {
   try {
@@ -48,21 +57,20 @@ async function createAppointment(req, res) {
     const serviceData = await Service.findOne({ _id: service, isActive: true });
     if (!serviceData) return res.status(400).json({ success: false, message: "Active service not found" });
 
-    // Prevent double-booking the same vehicle on the same calendar day for active bookings
-    const dayStart = new Date(parsedDate);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setHours(23, 59, 59, 999);
+    const bounds = getIstDayBounds(parsedDate);
+    if (!bounds) {
+      return res.status(400).json({ success: false, message: "Invalid appointmentDate" });
+    }
 
     const existingBooking = await Appointment.findOne({
       vehicle,
-      appointmentDate: { $gte: dayStart, $lte: dayEnd },
+      appointmentDate: { $gte: bounds.start, $lte: bounds.end },
       status: { $nin: TERMINAL_STATUSES }
     });
     if (existingBooking) {
       return res.status(409).json({
         success: false,
-        message: "This vehicle already has an active appointment on the selected date"
+        message: `This vehicle already has an active service booked on ${bounds.dayKey}. Only one service per car per day is allowed.`
       });
     }
 
@@ -127,6 +135,12 @@ async function updateAppointment(req, res) {
     if (appointment.customer.toString() !== req.user._id.toString()) {
       return res.status(403).json({ success: false, message: "Access denied" });
     }
+    if (appointment.mechanic || !["PENDING", "CONFIRMED"].includes(appointment.status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Cannot modify or cancel booking because a mechanic has already been assigned or servicing has started."
+      });
+    }
     if (req.body.status && req.body.status !== "CANCELLED") {
       return res.status(403).json({ success: false, message: "User can only cancel an appointment" });
     }
@@ -138,8 +152,33 @@ async function updateAppointment(req, res) {
     if (appointment.mechanic?.toString() !== req.user._id.toString()) {
       return res.status(403).json({ success: false, message: "Access denied" });
     }
-    if (req.body.status && !["IN_PROGRESS", "COMPLETED"].includes(req.body.status)) {
-      return res.status(403).json({ success: false, message: "Mechanic can only update status to IN_PROGRESS or COMPLETED" });
+    if (req.body.status && !["ACCEPTED", "REJECTED", "IN_PROGRESS", "COMPLETED"].includes(req.body.status)) {
+      return res.status(403).json({
+        success: false,
+        message: "Mechanic can only update status to ACCEPTED, REJECTED, IN_PROGRESS, or COMPLETED"
+      });
+    }
+    if (req.body.status === "ACCEPTED" && appointment.status !== "ASSIGNED") {
+      return res.status(400).json({ success: false, message: "Only ASSIGNED bookings can be accepted by mechanic" });
+    }
+    if (req.body.status === "REJECTED" && !["ASSIGNED", "ACCEPTED"].includes(appointment.status)) {
+      return res.status(400).json({ success: false, message: "Only ASSIGNED or ACCEPTED bookings can be rejected" });
+    }
+    if (req.body.status === "IN_PROGRESS") {
+      if (appointment.status !== "ACCEPTED") {
+        return res.status(400).json({ success: false, message: "Please accept the assigned job before starting servicing" });
+      }
+      const apptDay = getIstDayKey(appointment.appointmentDate);
+      const todayDay = getTodayIstKey();
+      if (apptDay !== todayDay) {
+        return res.status(400).json({
+          success: false,
+          message: `Work can only start on the scheduled appointment date (${apptDay}). Today is ${todayDay}.`
+        });
+      }
+    }
+    if (req.body.status === "COMPLETED" && appointment.status !== "IN_PROGRESS") {
+      return res.status(400).json({ success: false, message: "Job must be IN_PROGRESS before completing" });
     }
     allowedFields = ["status", "mechanicNotes", "finalCost"];
   } else {
@@ -194,10 +233,11 @@ async function updateAppointment(req, res) {
     const statusMessages = {
       CONFIRMED: `Your ${serviceLabel} booking for ${vehicleLabel} is confirmed.`,
       ASSIGNED: `A workshop technician has been assigned for ${vehicleLabel}.`,
+      ACCEPTED: `Mechanic ${appointment.mechanic?.name || ""} accepted your ${serviceLabel} booking for ${vehicleLabel}.`,
       IN_PROGRESS: `Mechanic has started working on ${vehicleLabel}.`,
       COMPLETED: `${serviceLabel} for ${vehicleLabel} is completed! Check Bills for your invoice.`,
       CANCELLED: `Your ${serviceLabel} booking for ${vehicleLabel} was cancelled.`,
-      REJECTED: `Your ${serviceLabel} booking for ${vehicleLabel} could not be accepted.`
+      REJECTED: `Mechanic declined your ${serviceLabel} booking for ${vehicleLabel}${appointment.mechanicNotes ? ` (${appointment.mechanicNotes})` : ""}.`
     };
     await createNotification({
       userId: appointment.customer?._id || appointment.customer,
@@ -206,6 +246,20 @@ async function updateAppointment(req, res) {
       type: "BOOKING",
       referenceId: appointment._id
     });
+    if (appointment.status === "REJECTED") {
+      const admins = await User.find({ role: "ADMIN" }).select("_id");
+      await Promise.all(
+        admins.map((admin) =>
+          createNotification({
+            userId: admin._id,
+            title: "Mechanic Rejected Job",
+            message: `${appointment.mechanic?.name || "Mechanic"} rejected ${serviceLabel} for ${vehicleLabel}.`,
+            type: "JOB",
+            referenceId: appointment._id
+          })
+        )
+      );
+    }
   }
 
   res.json({ success: true, message: "Appointment updated", appointment });
@@ -221,7 +275,16 @@ async function assignMechanic(req, res) {
 
   const existing = await Appointment.findById(req.params.id);
   if (!existing) return res.status(404).json({ success: false, message: "Appointment not found" });
-  if (TERMINAL_STATUSES.includes(existing.status)) {
+
+  const apptDay = getIstDayKey(existing.appointmentDate);
+  const todayDay = getTodayIstKey();
+  if (apptDay < todayDay) {
+    return res.status(400).json({
+      success: false,
+      message: `Cannot assign mechanic to a past-date appointment (${apptDay}).`
+    });
+  }
+  if (ASSIGN_BLOCKED_STATUSES.includes(existing.status)) {
     return res.status(400).json({ success: false, message: `Cannot assign mechanic to a ${existing.status} appointment` });
   }
 
@@ -267,6 +330,12 @@ async function cancelAppointment(req, res) {
   if (TERMINAL_STATUSES.includes(appointment.status)) {
     return res.status(400).json({ success: false, message: `Appointment is already ${appointment.status}` });
   }
+  if (req.user.role === "USER" && (appointment.mechanic || !["PENDING", "CONFIRMED"].includes(appointment.status))) {
+    return res.status(400).json({
+      success: false,
+      message: "Cannot cancel booking because a mechanic has already been assigned or servicing has started."
+    });
+  }
 
   appointment.status = "CANCELLED";
   await appointment.save();
@@ -281,4 +350,35 @@ async function cancelAppointment(req, res) {
   res.json({ success: true, message: "Appointment cancelled", appointment });
 }
 
-module.exports = { createAppointment, getAppointments, getAppointment, updateAppointment, assignMechanic, cancelAppointment };
+async function deleteAppointment(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ success: false, message: "Invalid appointment ID" });
+  }
+  const appointment = await Appointment.findById(req.params.id).populate("vehicle service");
+  if (!appointment) {
+    return res.status(404).json({ success: false, message: "Appointment not found" });
+  }
+
+  await Bill.deleteMany({ appointment: appointment._id });
+  await Appointment.findByIdAndDelete(appointment._id);
+
+  await createNotification({
+    userId: appointment.customer,
+    title: "Booking Deleted by Admin",
+    message: `Your ${appointment.service?.name || "service"} booking for ${appointment.vehicle?.vehicleNumber || "vehicle"} was removed by workshop admin.`,
+    type: "BOOKING",
+    referenceId: appointment._id
+  });
+
+  res.json({ success: true, message: "Appointment deleted permanently" });
+}
+
+module.exports = {
+  createAppointment,
+  getAppointments,
+  getAppointment,
+  updateAppointment,
+  assignMechanic,
+  cancelAppointment,
+  deleteAppointment
+};

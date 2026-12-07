@@ -9,11 +9,13 @@ import com.scet.garagex_application.data.remote.dto.BillItemDto
 import com.scet.garagex_application.data.remote.dto.CreateBillRequest
 import com.scet.garagex_application.data.remote.dto.MechanicStats
 import com.scet.garagex_application.data.remote.dto.UpdateAppointmentRequest
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 data class MechanicUiState(
     val isLoading: Boolean = false,
@@ -69,8 +71,66 @@ class MechanicViewModel : ViewModel() {
         }
     }
 
+    private fun parseError(rawBody: String?, fallback: String): String {
+        return try {
+            if (!rawBody.isNullOrBlank()) JSONObject(rawBody).optString("message", fallback) else fallback
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    fun acceptJob(context: Context, appointmentId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, actionSuccessMessage = null) }
+            try {
+                val api = RetrofitClient.getApiService(context)
+                val resp = api.updateAppointment(
+                    appointmentId,
+                    UpdateAppointmentRequest(status = "ACCEPTED")
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update { it.copy(actionSuccessMessage = "Job accepted!") }
+                    GarejXNotificationHelper.syncAndNotify(context)
+                    loadWorkshopData(context)
+                } else {
+                    val msg = parseError(resp.errorBody()?.string(), "Failed to accept job (${resp.code()})")
+                    _uiState.update { it.copy(errorMessage = msg) }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = e.localizedMessage ?: "Network error") }
+            }
+        }
+    }
+
+    fun rejectJob(context: Context, appointmentId: String, reason: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, actionSuccessMessage = null) }
+            try {
+                val api = RetrofitClient.getApiService(context)
+                val resp = api.updateAppointment(
+                    appointmentId,
+                    UpdateAppointmentRequest(
+                        status = "REJECTED",
+                        mechanicNotes = reason.trim().ifBlank { "Rejected by mechanic" }
+                    )
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update { it.copy(actionSuccessMessage = "Job rejected") }
+                    GarejXNotificationHelper.syncAndNotify(context)
+                    loadWorkshopData(context)
+                } else {
+                    val msg = parseError(resp.errorBody()?.string(), "Failed to reject job (${resp.code()})")
+                    _uiState.update { it.copy(errorMessage = msg) }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = e.localizedMessage ?: "Network error") }
+            }
+        }
+    }
+
     fun startServicing(context: Context, appointmentId: String) {
         viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, actionSuccessMessage = null) }
             try {
                 val api = RetrofitClient.getApiService(context)
                 val resp = api.updateAppointment(
@@ -79,10 +139,14 @@ class MechanicViewModel : ViewModel() {
                 )
                 if (resp.isSuccessful) {
                     _uiState.update { it.copy(actionSuccessMessage = "Job set to IN PROGRESS") }
+                    GarejXNotificationHelper.syncAndNotify(context)
                     loadWorkshopData(context)
+                } else {
+                    val msg = parseError(resp.errorBody()?.string(), "Cannot start servicing (${resp.code()})")
+                    _uiState.update { it.copy(errorMessage = msg) }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(errorMessage = e.localizedMessage ?: "Network error") }
             }
         }
     }
@@ -110,9 +174,11 @@ class MechanicViewModel : ViewModel() {
                 )
                 if (resp.isSuccessful) {
                     _uiState.update { it.copy(actionSuccessMessage = "Job marked as COMPLETED!") }
+                    GarejXNotificationHelper.syncAndNotify(context)
                     loadWorkshopData(context)
                 } else {
-                    _uiState.update { it.copy(errorMessage = "Failed to complete job (${resp.code()})") }
+                    val msg = parseError(resp.errorBody()?.string(), "Failed to complete job (${resp.code()})")
+                    _uiState.update { it.copy(errorMessage = msg) }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.localizedMessage) }
@@ -145,9 +211,11 @@ class MechanicViewModel : ViewModel() {
                 val resp = api.createBill(request)
                 if (resp.isSuccessful) {
                     _uiState.update { it.copy(actionSuccessMessage = "Bill generated successfully!") }
+                    GarejXNotificationHelper.syncAndNotify(context)
                     onSuccess()
                 } else {
-                    _uiState.update { it.copy(errorMessage = "Bill creation failed: ${resp.code()}") }
+                    val msg = parseError(resp.errorBody()?.string(), "Bill creation failed: ${resp.code()}")
+                    _uiState.update { it.copy(errorMessage = msg) }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.localizedMessage) }

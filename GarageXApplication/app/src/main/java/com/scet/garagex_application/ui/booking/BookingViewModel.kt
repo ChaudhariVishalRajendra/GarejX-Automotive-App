@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scet.garagex_application.data.remote.RetrofitClient
+import com.scet.garagex_application.data.remote.dto.AppointmentDto
 import com.scet.garagex_application.data.remote.dto.BookingPaymentPayload
 import com.scet.garagex_application.data.remote.dto.CreateAppointmentRequest
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
@@ -29,6 +30,7 @@ data class BookingUiState(
     val currentStep: Int = 1,
     val vehicles: List<VehicleDto> = emptyList(),
     val services: List<ServiceDto> = emptyList(),
+    val existingAppointments: List<AppointmentDto> = emptyList(),
     val selectedVehicle: VehicleDto? = null,
     val selectedService: ServiceDto? = null,
     val appointmentDateMillis: Long? = null,
@@ -74,6 +76,7 @@ class BookingViewModel : ViewModel() {
 
                 val vehiclesDeferred = api.getVehicles()
                 val servicesDeferred = api.getServices()
+                val apptsDeferred = api.getAppointments()
 
                 val vehiclesList = if (vehiclesDeferred.isSuccessful) {
                     vehiclesDeferred.body()?.vehicles ?: emptyList()
@@ -81,6 +84,10 @@ class BookingViewModel : ViewModel() {
 
                 val servicesList = if (servicesDeferred.isSuccessful) {
                     servicesDeferred.body()?.services?.filter { it.isActive != false } ?: emptyList()
+                } else emptyList()
+
+                val existingAppts = if (apptsDeferred.isSuccessful) {
+                    apptsDeferred.body()?.appointments ?: emptyList()
                 } else emptyList()
 
                 val activeCar = vehiclesList.find { it.getEffectiveId() == userActiveId }
@@ -105,6 +112,7 @@ class BookingViewModel : ViewModel() {
                         isLoadingData = false,
                         vehicles = vehiclesList,
                         services = servicesList,
+                        existingAppointments = existingAppts,
                         selectedVehicle = activeCar,
                         selectedService = preselectedService ?: servicesList.firstOrNull(),
                         currentStep = if (activeCar != null && preselectedService != null) 2 else (if (activeCar != null) 2 else 1)
@@ -129,9 +137,41 @@ class BookingViewModel : ViewModel() {
         _uiState.update { it.copy(selectedService = service, errorMessage = null) }
     }
 
+    private fun hasActiveBookingForSelectedCarOnDate(state: BookingUiState, millis: Long): Boolean {
+        val vehicleId = state.selectedVehicle?.getEffectiveId() ?: return false
+        val ist = TimeZone.getTimeZone("Asia/Kolkata")
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = ist }
+        val utcParser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val targetDay = SimpleDateFormat("yyyy-MM-dd'T'10:00:00.000'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date(millis)).take(10)
+        return state.existingAppointments.any { appt ->
+            val st = appt.getEffectiveStatus()
+            val isTerminal = st == "COMPLETED" || st == "CANCELLED" || st == "REJECTED"
+            val sameVehicle = appt.vehicle?.getEffectiveId() == vehicleId
+            val rawDate = appt.appointmentDate ?: ""
+            val apptDay = runCatching {
+                utcParser.parse(rawDate)?.let { dayFmt.format(it) }
+            }.getOrNull() ?: rawDate.take(10)
+            !isTerminal && sameVehicle && apptDay == targetDay
+        }
+    }
+
     fun setAppointmentDate(millis: Long) {
         if (!FormValidators.isTodayOrFuturePickerDate(millis)) {
             _uiState.update { it.copy(errorMessage = "Please choose today or a future date") }
+            return
+        }
+        val state = _uiState.value
+        if (hasActiveBookingForSelectedCarOnDate(state, millis)) {
+            _uiState.update {
+                it.copy(
+                    appointmentDateMillis = millis,
+                    errorMessage = "This vehicle already has a service booked on this date. Only one service per car per day is allowed."
+                )
+            }
             return
         }
         _uiState.update { it.copy(appointmentDateMillis = millis, errorMessage = null) }
@@ -160,6 +200,12 @@ class BookingViewModel : ViewModel() {
             }
             if (!FormValidators.isTodayOrFuturePickerDate(dateMillis)) {
                 _uiState.update { it.copy(errorMessage = "Appointment date cannot be in the past") }
+                return
+            }
+            if (hasActiveBookingForSelectedCarOnDate(state, dateMillis)) {
+                _uiState.update {
+                    it.copy(errorMessage = "This vehicle already has a service booked on this date. Only one service per car per day is allowed.")
+                }
                 return
             }
         }

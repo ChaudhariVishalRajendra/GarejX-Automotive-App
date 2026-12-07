@@ -59,8 +59,9 @@ export default function UsersPage() {
       }
     }
 
-    const body = { name, phone, role: raw.role };
+    const body = { name, phone };
     if (modal.mode === "add") {
+      body.role = raw.role;
       body.email = email;
       body.password = password;
     }
@@ -103,7 +104,7 @@ export default function UsersPage() {
         </select>
       </div>
       <div className="notice-box">
-        <b>Customer creation:</b> The current backend has an admin-only <code>POST /api/users/staff</code> endpoint for ADMIN/MECHANIC only. Customer registration is handled by the public <code>POST /api/auth/register</code> route.
+        <b>Staff & Role Policy:</b> Only Admin can add Mechanic or Admin accounts via <code>POST /api/users/staff</code> or <code>POST /api/mechanics</code>. Customers registered as <code>USER</code> cannot be promoted to Mechanic or Admin.
       </div>
       {!modal && <ErrorBox error={error} />}
       <div className="panel">
@@ -152,11 +153,19 @@ export default function UsersPage() {
                 <Field label="Confirm Password" name="confirmPassword" type="password" minLength="6" maxLength="100" required />
               </>
             )}
-            <Select label="Role" name="role" defaultValue={modal.item?.role || "MECHANIC"}>
-              <option>MECHANIC</option>
-              <option>ADMIN</option>
-              {modal.mode === "edit" && <option>USER</option>}
-            </Select>
+            {modal.mode === "add" ? (
+              <Select label="Role" name="role" defaultValue="MECHANIC">
+                <option value="MECHANIC">MECHANIC</option>
+                <option value="ADMIN">ADMIN</option>
+              </Select>
+            ) : (
+              <Field
+                label="Role (Locked — Customer cannot become Mechanic/Admin)"
+                name="roleDisplay"
+                value={modal.item?.role || "USER"}
+                disabled
+              />
+            )}
             <ErrorBox error={error} />
             <div className="modal-actions">
               <button type="button" className="secondary" onClick={() => { setError(""); setModal(null); }}>Cancel</button>

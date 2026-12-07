@@ -9,11 +9,17 @@ data class MechanicStats(
     @SerializedName("assigned")
     val assigned: Int = 0,
 
+    @SerializedName("accepted")
+    val accepted: Int = 0,
+
     @SerializedName("inProgress")
     val inProgress: Int = 0,
 
     @SerializedName("completed")
-    val completed: Int = 0
+    val completed: Int = 0,
+
+    @SerializedName("rejected")
+    val rejected: Int = 0
 )
 
 data class MechanicDashboardResponse(

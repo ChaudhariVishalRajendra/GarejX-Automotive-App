@@ -10,7 +10,7 @@ const appointmentSchema = new mongoose.Schema(
     problemDescription: { type: String, default: "", trim: true, maxlength: 500 },
     status: {
       type: String,
-      enum: ["PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"],
+      enum: ["PENDING", "CONFIRMED", "ASSIGNED", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"],
       default: "PENDING"
     },
     mechanicNotes: { type: String, default: "", trim: true, maxlength: 1000 },

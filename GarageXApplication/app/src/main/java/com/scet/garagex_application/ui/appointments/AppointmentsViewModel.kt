@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.AppointmentDto
+import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 data class AppointmentsUiState(
     val isLoading: Boolean = false,
@@ -23,13 +25,13 @@ data class AppointmentsUiState(
     val activeAppointments: List<AppointmentDto>
         get() = appointments.filter {
             val status = it.getEffectiveStatus()
-            status == "PENDING" || status == "CONFIRMED" || status == "ASSIGNED" || status == "IN_PROGRESS"
+            status == "PENDING" || status == "CONFIRMED" || status == "ASSIGNED" || status == "ACCEPTED" || status == "IN_PROGRESS"
         }
 
     val historyAppointments: List<AppointmentDto>
         get() = appointments.filter {
             val status = it.getEffectiveStatus()
-            status == "COMPLETED" || status == "CANCELLED"
+            status == "COMPLETED" || status == "CANCELLED" || status == "REJECTED"
         }
 }
 
@@ -119,14 +121,22 @@ class AppointmentsViewModel : ViewModel() {
                             actionSuccessMessage = "Appointment cancelled successfully"
                         )
                     }
+                    GarejXNotificationHelper.syncAndNotify(context)
                     loadAppointments(context)
                     loadAppointmentDetail(context, appointmentId)
                     onSuccess()
                 } else {
+                    val serverMsg = try {
+                        val raw = response.errorBody()?.string()
+                        if (!raw.isNullOrBlank()) JSONObject(raw).optString("message", "Could not cancel appointment")
+                        else "Could not cancel appointment"
+                    } catch (_: Exception) {
+                        "Could not cancel appointment"
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = "Could not cancel appointment"
+                            errorMessage = serverMsg
                         )
                     }
                 }
