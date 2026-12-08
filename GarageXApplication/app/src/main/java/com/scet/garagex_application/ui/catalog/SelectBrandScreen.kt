@@ -138,8 +138,8 @@ fun SelectBrandScreen(
                     unfocusedTextColor = TextPrimary,
                     focusedBorderColor = DeepBurgundyPrimary,
                     unfocusedBorderColor = WarmCreamOutline,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     cursorColor = DeepBurgundyPrimary
                 ),
                 singleLine = true
@@ -187,7 +187,7 @@ fun BrandCardItem(
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(

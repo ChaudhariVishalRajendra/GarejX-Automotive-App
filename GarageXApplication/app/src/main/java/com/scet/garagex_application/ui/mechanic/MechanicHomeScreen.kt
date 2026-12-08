@@ -1,5 +1,6 @@
 package com.scet.garagex_application.ui.mechanic
 
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -166,34 +167,34 @@ fun MechanicHomeScreen(
                         Text(
                             text = "Workshop Bay",
                             fontWeight = FontWeight.Bold,
-                            color = WarmCreamBeige
+                            color = Color.White
                         )
                         val ratingSuffix = if (uiState.stats.reviewCount > 0) " • ${uiState.stats.averageRating}★ (${uiState.stats.reviewCount})" else ""
                         Text(
                             text = "Technician Console$ratingSuffix",
                             style = MaterialTheme.typography.labelSmall,
-                            color = WarmCreamBeige.copy(alpha = 0.8f)
+                            color = Color.White.copy(alpha = 0.8f)
                         )
                     }
                 },
                 actions = {
                     NotificationBellButton(
                         unreadCount = unreadNotificationsCount,
-                        tint = WarmCreamBeige,
+                        tint = Color.White,
                         onClick = { showNotificationsSheet = true }
                     )
                     IconButton(onClick = { viewModel.loadWorkshopData(context) }) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Refresh",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                     IconButton(onClick = onLogoutClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ExitToApp,
                             contentDescription = "Logout",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -650,7 +651,7 @@ fun MechanicJobItemCard(
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = DeepBurgundy,
-                            contentColor = WarmCreamBeige
+                            contentColor = Color.White
                         )
                     ) {
                         Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null)
@@ -829,7 +830,7 @@ fun InspectionChecklistDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
             ) {
-                Text("Save Report", color = WarmCreamBeige)
+                Text("Save Report", color = Color.White)
             }
         },
         dismissButton = {
@@ -865,8 +866,8 @@ fun RejectJobDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundy,
                         cursorColor = DeepBurgundy
                     )
@@ -923,8 +924,8 @@ fun CompleteJobDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundy,
                         cursorColor = DeepBurgundy
                     )
@@ -943,8 +944,8 @@ fun CompleteJobDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundy,
                         cursorColor = DeepBurgundy
                     )
@@ -973,7 +974,7 @@ fun CompleteJobDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
             ) {
-                Text("Submit & Complete", color = WarmCreamBeige)
+                Text("Submit & Complete", color = Color.White)
             }
         },
         dismissButton = {
@@ -1010,8 +1011,8 @@ fun InBayBillDialog(
                 val fieldColors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     focusedBorderColor = DeepBurgundy,
                     cursorColor = DeepBurgundy
                 )
@@ -1109,7 +1110,7 @@ fun InBayBillDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
             ) {
-                Text("Generate Bill", color = WarmCreamBeige)
+                Text("Generate Bill", color = Color.White)
             }
         },
         dismissButton = {

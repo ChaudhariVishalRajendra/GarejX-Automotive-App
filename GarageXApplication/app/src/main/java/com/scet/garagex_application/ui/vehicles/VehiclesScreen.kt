@@ -545,8 +545,8 @@ fun AddVehicleDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundyPrimary,
                         unfocusedBorderColor = WarmCreamOutline,
                         cursorColor = DeepBurgundyPrimary
@@ -565,8 +565,8 @@ fun AddVehicleDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundyPrimary,
                         unfocusedBorderColor = WarmCreamOutline,
                         cursorColor = DeepBurgundyPrimary
@@ -585,8 +585,8 @@ fun AddVehicleDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundyPrimary,
                         unfocusedBorderColor = WarmCreamOutline,
                         cursorColor = DeepBurgundyPrimary
@@ -643,8 +643,8 @@ fun AddVehicleDialog(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary,
-                            focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                            focusedContainerColor = WarmCreamSurface,
+                            unfocusedContainerColor = WarmCreamSurface,
                             focusedBorderColor = DeepBurgundyPrimary,
                             unfocusedBorderColor = WarmCreamOutline,
                             cursorColor = DeepBurgundyPrimary
@@ -661,8 +661,8 @@ fun AddVehicleDialog(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary,
-                            focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                            focusedContainerColor = WarmCreamSurface,
+                            unfocusedContainerColor = WarmCreamSurface,
                             focusedBorderColor = DeepBurgundyPrimary,
                             unfocusedBorderColor = WarmCreamOutline,
                             cursorColor = DeepBurgundyPrimary

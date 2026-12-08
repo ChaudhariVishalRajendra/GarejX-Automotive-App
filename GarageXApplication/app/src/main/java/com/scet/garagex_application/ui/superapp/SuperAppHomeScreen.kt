@@ -1,5 +1,7 @@
 package com.scet.garagex_application.ui.superapp
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +46,7 @@ import kotlinx.coroutines.launch
 fun SuperAppHomeScreen(
     onNavigateToSelectBrand: () -> Unit,
     onNavigateToBooking: (String) -> Unit,
+    onNavigateToDirectPayment: (String) -> Unit = { onNavigateToBooking(it) },
     onNavigateToSos: () -> Unit,
     onNavigateToVehicles: () -> Unit,
     unreadNotificationsCount: Int = 0,
@@ -104,7 +107,7 @@ fun SuperAppHomeScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Surface(
-                color = Color.White,
+                color = WarmCreamSurface,
                 shadowElevation = 2.dp
             ) {
                 Column(
@@ -123,7 +126,7 @@ fun SuperAppHomeScreen(
                                 .clickable { showCarPickerSheet = true }
                                 .border(1.dp, WarmCreamOutline, RoundedCornerShape(18.dp)),
                             shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                            colors = CardDefaults.cardColors(containerColor = WarmCreamSurface)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -238,8 +241,38 @@ fun SuperAppHomeScreen(
                 item {
                     PromoCarouselSection(
                         banners = banners,
-                        onPayChallanClick = {
-                            Toast.makeText(context, "Redirecting to GarejX Pro Online Challan Portal...", Toast.LENGTH_SHORT).show()
+                        onBannerClick = { item ->
+                            val titleLower = item.title.lowercase()
+                            val rawUrl = item.actionUrl.orEmpty()
+                            val actionLower = rawUrl.lowercase()
+                            when {
+                                titleLower.contains("challan") || actionLower.contains("challan") -> {
+                                    val url = if (rawUrl.startsWith("http", ignoreCase = true)) {
+                                        rawUrl
+                                    } else {
+                                        "https://echallan.parivahan.gov.in/index/accused-challan"
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                    }.onFailure {
+                                        Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                titleLower.contains("monsoon") || actionLower.contains("monsoon") -> {
+                                    onNavigateToDirectPayment("MONSOON_SHIELD")
+                                }
+                                actionLower.startsWith("http") -> {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)))
+                                    }
+                                }
+                                titleLower.contains("ac") -> {
+                                    onNavigateToBooking("AC_SERVICE")
+                                }
+                                else -> {
+                                    onNavigateToBooking("CAR_SERVICES")
+                                }
+                            }
                         }
                     )
                 }
@@ -275,7 +308,7 @@ fun SuperAppHomeScreen(
     if (showCarPickerSheet) {
         ModalBottomSheet(
             onDismissRequest = { showCarPickerSheet = false },
-            containerColor = Color.White
+            containerColor = WarmCreamSurface
         ) {
             Column(
                 modifier = Modifier
@@ -478,14 +511,14 @@ fun SuperAppHomeScreen(
 @Composable
 fun PromoCarouselSection(
     banners: List<BannerDto>,
-    onPayChallanClick: () -> Unit
+    onBannerClick: (BannerDto) -> Unit
 ) {
     val displayBanners = if (banners.isNotEmpty()) banners else listOf(
         BannerDto(
             id = "1",
             title = "CHECK AND PAY CHALLAN ONLINE",
             subtitle = "100% Paperless & Instant Verification",
-            actionUrl = "",
+            actionUrl = "https://echallan.parivahan.gov.in/index/accused-challan",
             imageUrl = "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80",
             tag = "Pay Now >"
         ),
@@ -493,7 +526,7 @@ fun PromoCarouselSection(
             id = "2",
             title = "Monsoon Shield Package",
             subtitle = "40-Point Free Checkup + Wiper Blades",
-            actionUrl = "",
+            actionUrl = "/monsoon",
             imageUrl = "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=800&auto=format&fit=crop&q=80",
             tag = "Book Now >"
         )
@@ -513,7 +546,7 @@ fun PromoCarouselSection(
             Card(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clickable { onPayChallanClick() },
+                    .clickable { onBannerClick(item) },
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF1E212D))
             ) {
@@ -660,7 +693,7 @@ fun CategoryGridTile(
             .height(108.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(

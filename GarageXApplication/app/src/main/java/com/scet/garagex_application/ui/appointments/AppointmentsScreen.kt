@@ -83,7 +83,7 @@ fun AppointmentsScreen(
                     Text(
                         text = "My Service Bookings",
                         fontWeight = FontWeight.Bold,
-                        color = WarmCreamBeige
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -91,7 +91,7 @@ fun AppointmentsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -100,7 +100,7 @@ fun AppointmentsScreen(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Refresh",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -171,7 +171,7 @@ fun AppointmentsScreen(
                                 onClick = { viewModel.loadAppointments(context) },
                                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                             ) {
-                                Text("Retry", color = WarmCreamBeige)
+                                Text("Retry", color = Color.White)
                             }
                         }
                     }
@@ -205,7 +205,7 @@ fun AppointmentsScreen(
                                         onClick = onNavigateToBooking,
                                         colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                                     ) {
-                                        Text("Book a Service", color = WarmCreamBeige)
+                                        Text("Book a Service", color = Color.White)
                                     }
                                 }
                             }

@@ -77,7 +77,18 @@ async function createBill(req, res) {
       paymentMethod
     });
 
-    await bill.populate("customer", "name email phone");
+    await bill.populate([
+      { path: "customer", select: "name email phone" },
+      {
+        path: "appointment",
+        populate: [
+          { path: "vehicle" },
+          { path: "service" },
+          { path: "customer", select: "name email phone" },
+          { path: "mechanic", select: "name email phone" }
+        ]
+      }
+    ]);
     await createNotification({
       userId: appointmentData.customer,
       title: "New Invoice Ready",
@@ -94,13 +105,34 @@ async function createBill(req, res) {
 
 async function getBills(req, res) {
   const filter = req.user.role === "USER" ? { customer: req.user._id } : {};
-  const bills = await Bill.find(filter).populate("customer", "name email phone").populate("appointment").sort({ createdAt: -1 });
+  const bills = await Bill.find(filter)
+    .populate("customer", "name email phone")
+    .populate({
+      path: "appointment",
+      populate: [
+        { path: "vehicle" },
+        { path: "service" },
+        { path: "customer", select: "name email phone" },
+        { path: "mechanic", select: "name email phone" }
+      ]
+    })
+    .sort({ createdAt: -1 });
   res.json({ success: true, count: bills.length, bills });
 }
 
 async function getBill(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid bill ID" });
-  const bill = await Bill.findById(req.params.id).populate("customer", "name email phone").populate("appointment");
+  const bill = await Bill.findById(req.params.id)
+    .populate("customer", "name email phone")
+    .populate({
+      path: "appointment",
+      populate: [
+        { path: "vehicle" },
+        { path: "service" },
+        { path: "customer", select: "name email phone" },
+        { path: "mechanic", select: "name email phone" }
+      ]
+    });
   if (!bill) return res.status(404).json({ success: false, message: "Bill not found" });
   if (req.user.role === "USER" && bill.customer._id.toString() !== req.user._id.toString()) return res.status(403).json({ success: false, message: "Access denied" });
   res.json({ success: true, bill });

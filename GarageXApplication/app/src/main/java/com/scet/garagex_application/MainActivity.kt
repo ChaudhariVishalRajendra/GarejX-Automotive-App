@@ -153,6 +153,9 @@ fun GarejXAppNavigation() {
                 onNavigateToBooking = { catCode ->
                     navController.navigate("booking?category=$catCode")
                 },
+                onNavigateToDirectPayment = { catCode ->
+                    navController.navigate("booking?category=$catCode&directPayment=true")
+                },
                 onNavigateToOrders = {
                     navController.navigate("appointments")
                 },
@@ -247,7 +250,7 @@ fun GarejXAppNavigation() {
         }
 
         composable(
-            route = "booking?serviceId={serviceId}&category={category}",
+            route = "booking?serviceId={serviceId}&category={category}&directPayment={directPayment}",
             arguments = listOf(
                 navArgument("serviceId") {
                     type = NavType.StringType
@@ -258,16 +261,22 @@ fun GarejXAppNavigation() {
                     type = NavType.StringType
                     nullable = true
                     defaultValue = null
+                },
+                navArgument("directPayment") {
+                    type = NavType.BoolType
+                    defaultValue = false
                 }
             )
         ) { backStackEntry ->
             val preselectedServiceId = backStackEntry.arguments?.getString("serviceId")
             val category = backStackEntry.arguments?.getString("category")
+            val directPayment = backStackEntry.arguments?.getBoolean("directPayment") ?: false
             val bookingViewModel: BookingViewModel = viewModel()
             BookingWizardScreen(
                 viewModel = bookingViewModel,
                 preselectedServiceId = preselectedServiceId,
                 preselectedCategory = category,
+                directPayment = directPayment,
                 onNavigateBack = {
                     navController.popBackStack()
                 },

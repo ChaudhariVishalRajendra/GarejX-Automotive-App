@@ -143,8 +143,8 @@ fun RegisterScreen(
         focusedLabelColor = DeepBurgundyPrimary,
         unfocusedBorderColor = WarmCreamOutline,
         unfocusedLabelColor = TextSecondary,
-        focusedContainerColor = Color.White,
-        unfocusedContainerColor = Color.White,
+        focusedContainerColor = WarmCreamSurface,
+        unfocusedContainerColor = WarmCreamSurface,
         cursorColor = DeepBurgundyPrimary
     )
 

@@ -1,5 +1,7 @@
 package com.scet.garagex_application.ui.booking
 
+import androidx.compose.ui.graphics.Color
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import com.scet.garagex_application.ui.theme.TextPrimary
@@ -83,6 +85,7 @@ fun BookingWizardScreen(
     viewModel: BookingViewModel,
     preselectedServiceId: String? = null,
     preselectedCategory: String? = null,
+    directPayment: Boolean = false,
     onNavigateBack: () -> Unit,
     onNavigateToVehicles: () -> Unit,
     onBookingSuccess: (String) -> Unit
@@ -92,7 +95,7 @@ fun BookingWizardScreen(
     var showDatePicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.loadInitialData(context, preselectedServiceId, preselectedCategory)
+        viewModel.loadInitialData(context, preselectedServiceId, preselectedCategory, directPayment)
     }
 
     LaunchedEffect(uiState.isBookingSuccess) {
@@ -109,7 +112,7 @@ fun BookingWizardScreen(
                     Text(
                         text = "Book Service",
                         fontWeight = FontWeight.Bold,
-                        color = WarmCreamBeige
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -117,7 +120,7 @@ fun BookingWizardScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -128,7 +131,7 @@ fun BookingWizardScreen(
         },
         bottomBar = {
             Surface(
-                color = WarmCreamBeige,
+                color = Color.White,
                 shadowElevation = 8.dp
             ) {
                 Row(
@@ -155,7 +158,7 @@ fun BookingWizardScreen(
                             onClick = { viewModel.nextStep() },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = DeepBurgundy,
-                                contentColor = WarmCreamBeige
+                                contentColor = Color.White
                             )
                         ) {
                             Text("Next Step")
@@ -166,13 +169,13 @@ fun BookingWizardScreen(
                             enabled = !uiState.isSubmitting,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = DeepBurgundy,
-                                contentColor = WarmCreamBeige
+                                contentColor = Color.White
                             )
                         ) {
                             if (uiState.isSubmitting) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = WarmCreamBeige,
+                                    color = Color.White,
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -343,7 +346,7 @@ fun WizardStepIndicator(currentStep: Int) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            tint = WarmCreamBeige,
+                            tint = Color.White,
                             modifier = Modifier.size(18.dp)
                         )
                     } else {
@@ -409,7 +412,7 @@ fun Step1SelectVehicle(
                         onClick = onAddNewVehicle,
                         colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                     ) {
-                        Text("Add a Vehicle Now", color = WarmCreamBeige)
+                        Text("Add a Vehicle Now", color = Color.White)
                     }
                 }
             }
@@ -463,7 +466,7 @@ fun Step1SelectVehicle(
                                     Icon(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
-                                        tint = WarmCreamBeige,
+                                        tint = Color.White,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -838,15 +841,15 @@ fun Step4ConfirmBooking(
                         OutlinedTextField(
                             value = couponInput,
                             onValueChange = onCouponInputChange,
-                            placeholder = { Text("WELCOME200 / MONSOON15", fontSize = 12.sp) },
+                            placeholder = { Text("Enter promo code", fontSize = 12.sp) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
-                                focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                                focusedContainerColor = WarmCreamSurface,
+                                unfocusedContainerColor = WarmCreamSurface,
                                 focusedBorderColor = DeepBurgundy
                             )
                         )
@@ -854,7 +857,7 @@ fun Step4ConfirmBooking(
                             onClick = onApplyCoupon,
                             colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                         ) {
-                            Text("Apply", fontSize = 12.sp, color = WarmCreamBeige)
+                            Text("Apply", fontSize = 12.sp, color = Color.White)
                         }
                     }
                     if (!couponFeedback.isNullOrBlank()) {
@@ -883,8 +886,8 @@ fun Step4ConfirmBooking(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     focusedBorderColor = DeepBurgundy,
                     focusedLabelColor = DeepBurgundy,
                     cursorColor = DeepBurgundy
@@ -919,7 +922,7 @@ fun Step4ConfirmBooking(
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                         ) {
-                            Text("Pay Razorpay", fontSize = 12.sp, color = WarmCreamBeige)
+                            Text("Pay Razorpay", fontSize = 12.sp, color = Color.White)
                         }
                         OutlinedButton(
                             onClick = onPayWithWallet,

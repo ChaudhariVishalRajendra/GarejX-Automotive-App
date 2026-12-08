@@ -1,5 +1,6 @@
 package com.scet.garagex_application.ui.bills
 
+import androidx.compose.ui.graphics.Color
 import android.widget.Toast
 import androidx.compose.foundation.background
 import com.scet.garagex_application.ui.utils.findActivity
@@ -86,7 +87,7 @@ fun BillDetailScreen(
                     Text(
                         text = "Itemized Receipt",
                         fontWeight = FontWeight.Bold,
-                        color = WarmCreamBeige
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -94,7 +95,7 @@ fun BillDetailScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -337,7 +338,7 @@ fun BillDetailScreen(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = DeepBurgundy,
-                                contentColor = WarmCreamBeige
+                                contentColor = Color.White
                             )
                         ) {
                             Icon(imageVector = Icons.Default.Payment, contentDescription = null)

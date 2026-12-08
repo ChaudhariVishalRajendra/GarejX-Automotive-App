@@ -1,5 +1,6 @@
 package com.scet.garagex_application.ui.navigation
 
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -43,6 +44,7 @@ fun MainAppShell(
     initialTab: SuperAppTab = SuperAppTab.HOME,
     onNavigateToSelectBrand: () -> Unit,
     onNavigateToBooking: (String) -> Unit,
+    onNavigateToDirectPayment: (String) -> Unit = { onNavigateToBooking(it) },
     onNavigateToOrders: () -> Unit,
     onNavigateToBills: () -> Unit = {},
     onNavigateToVehicles: () -> Unit,
@@ -80,7 +82,7 @@ fun MainAppShell(
     Scaffold(
         bottomBar = {
             NavigationBar(
-                containerColor = Color.White,
+                containerColor = WarmCreamSurface,
                 contentColor = DeepBurgundyPrimary
             ) {
                 SuperAppTab.entries.forEach { tab ->
@@ -118,6 +120,7 @@ fun MainAppShell(
                     SuperAppHomeScreen(
                         onNavigateToSelectBrand = onNavigateToSelectBrand,
                         onNavigateToBooking = onNavigateToBooking,
+                        onNavigateToDirectPayment = onNavigateToDirectPayment,
                         onNavigateToSos = { currentTab = SuperAppTab.SOS },
                         onNavigateToVehicles = onNavigateToVehicles,
                         unreadNotificationsCount = unreadNotificationsCount,

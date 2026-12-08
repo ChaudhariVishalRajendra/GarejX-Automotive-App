@@ -72,7 +72,8 @@ class BookingViewModel : ViewModel() {
     fun loadInitialData(
         context: Context,
         preselectedServiceId: String? = null,
-        preselectedCategory: String? = null
+        preselectedCategory: String? = null,
+        directPayment: Boolean = false
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingData = true, errorMessage = null) }
@@ -104,14 +105,39 @@ class BookingViewModel : ViewModel() {
                     !preselectedServiceId.isNullOrBlank() -> servicesList.find { it.getEffectiveId() == preselectedServiceId }
                     !preselectedCategory.isNullOrBlank() -> {
                         when (preselectedCategory.uppercase()) {
+                            "MONSOON_SHIELD" -> servicesList.find { it.name.contains("Monsoon", true) }
+                                ?: servicesList.find { it.name.contains("Periodic", true) || it.name.contains("Standard", true) }
                             "CAR_SERVICES" -> servicesList.find { it.name.contains("Full", true) || it.name.contains("Service", true) }
                             "CAR_SPA", "DETAILING" -> servicesList.find { it.name.contains("Wash", true) }
                             "TYRES_WHEELS", "SUSPENSION" -> servicesList.find { it.name.contains("Wheel", true) || it.name.contains("Alignment", true) }
                             "INSPECTIONS" -> servicesList.find { it.name.contains("Brake", true) || it.name.contains("Inspection", true) }
+                            "AC_SERVICE" -> servicesList.find { it.name.contains("AC", true) }
                             else -> servicesList.firstOrNull()
                         }
                     }
                     else -> servicesList.firstOrNull()
+                }
+
+                val targetService = preselectedService ?: servicesList.firstOrNull()
+                var autoDateMillis: Long? = null
+                var initialStep = if (activeCar != null) 2 else 1
+
+                if (directPayment && activeCar != null && targetService != null) {
+                    val tempState = BookingUiState(
+                        selectedVehicle = activeCar,
+                        existingAppointments = existingAppts
+                    )
+                    val todayMillis = System.currentTimeMillis()
+                    for (dayOffset in 0..14) {
+                        val candidate = todayMillis + dayOffset * 86_400_000L
+                        if (!hasActiveBookingForSelectedCarOnDate(tempState, candidate)) {
+                            autoDateMillis = candidate
+                            break
+                        }
+                    }
+                    if (autoDateMillis != null) {
+                        initialStep = 4
+                    }
                 }
 
                 _uiState.update {
@@ -121,9 +147,14 @@ class BookingViewModel : ViewModel() {
                         services = servicesList,
                         existingAppointments = existingAppts,
                         selectedVehicle = activeCar,
-                        selectedService = preselectedService ?: servicesList.firstOrNull(),
-                        currentStep = if (activeCar != null && preselectedService != null) 2 else (if (activeCar != null) 2 else 1)
+                        selectedService = targetService,
+                        appointmentDateMillis = autoDateMillis,
+                        currentStep = initialStep
                     )
+                }
+
+                if (autoDateMillis != null) {
+                    loadTimeSlots(autoDateMillis)
                 }
             } catch (e: Exception) {
                 _uiState.update {

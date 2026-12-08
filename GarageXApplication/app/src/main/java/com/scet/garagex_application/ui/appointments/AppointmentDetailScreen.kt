@@ -1,5 +1,6 @@
 package com.scet.garagex_application.ui.appointments
 
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -115,7 +116,7 @@ fun AppointmentDetailScreen(
                     Text(
                         text = "Booking Details",
                         fontWeight = FontWeight.Bold,
-                        color = WarmCreamBeige
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -123,7 +124,7 @@ fun AppointmentDetailScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -132,7 +133,7 @@ fun AppointmentDetailScreen(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Refresh Progress",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -298,7 +299,7 @@ fun AppointmentDetailScreen(
                                             shape = RoundedCornerShape(10.dp),
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = DeepBurgundy,
-                                                contentColor = WarmCreamBeige
+                                                contentColor = Color.White
                                             )
                                         ) {
                                             Icon(
@@ -500,8 +501,8 @@ fun AppointmentDetailScreen(
                                         label = { Text("Share feedback (optional)") },
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedContainerColor = Color.White,
-                                            unfocusedContainerColor = Color.White
+                                            focusedContainerColor = WarmCreamSurface,
+                                            unfocusedContainerColor = WarmCreamSurface
                                         )
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -510,7 +511,7 @@ fun AppointmentDetailScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                                     ) {
-                                        Text("Submit Review", color = WarmCreamBeige, fontWeight = FontWeight.Bold)
+                                        Text("Submit Review", color = Color.White, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }

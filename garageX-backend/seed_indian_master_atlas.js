@@ -277,7 +277,7 @@ async function seedIndianMasterData() {
       {
         title: "CHECK AND PAY CHALLAN ONLINE",
         subtitle: "100% Paperless & Instant Verification",
-        actionUrl: "/challan",
+        actionUrl: "https://echallan.parivahan.gov.in/index/accused-challan",
         imageUrl: "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?w=800&auto=format&fit=crop&q=80",
         tag: "PAY NOW >",
         order: 1

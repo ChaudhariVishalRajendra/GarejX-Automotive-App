@@ -1,5 +1,7 @@
 package com.scet.garagex_application.ui.services
 
+import androidx.compose.ui.graphics.Color
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import androidx.compose.foundation.background
 import com.scet.garagex_application.ui.theme.TextPrimary
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +75,7 @@ fun ServicesScreen(
                     Text(
                         text = "Service Catalog",
                         fontWeight = FontWeight.Bold,
-                        color = WarmCreamBeige
+                        color = Color.White
                     )
                 },
                 navigationIcon = {
@@ -81,7 +83,7 @@ fun ServicesScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = WarmCreamBeige
+                            tint = Color.White
                         )
                     }
                 },
@@ -115,8 +117,8 @@ fun ServicesScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     focusedBorderColor = DeepBurgundy,
                     focusedLabelColor = DeepBurgundy,
                     cursorColor = DeepBurgundy
@@ -152,7 +154,7 @@ fun ServicesScreen(
                                 onClick = { viewModel.loadServices(context) },
                                 colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                             ) {
-                                Text("Retry", color = WarmCreamBeige)
+                                Text("Retry", color = Color.White)
                             }
                         }
                     }
@@ -290,7 +292,7 @@ fun ServiceItemCard(
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = DeepBurgundy,
-                        contentColor = WarmCreamBeige
+                        contentColor = Color.White
                     )
                 ) {
                     Text("Book Now", fontWeight = FontWeight.Bold)

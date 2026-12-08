@@ -1,5 +1,6 @@
 package com.scet.garagex_application.ui.appointments
 
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -206,8 +207,8 @@ fun BookingChatSheet(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundyPrimary,
                         unfocusedBorderColor = WarmCreamOutline
                     )

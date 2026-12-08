@@ -56,7 +56,7 @@ fun SelectModelBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.White,
+        containerColor = WarmCreamSurface,
         dragHandle = null
     ) {
         Column(

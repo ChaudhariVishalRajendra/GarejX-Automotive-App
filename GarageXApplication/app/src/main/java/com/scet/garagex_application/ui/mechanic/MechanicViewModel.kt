@@ -193,7 +193,7 @@ class MechanicViewModel : ViewModel() {
                     _uiState.update { it.copy(errorMessage = msg) }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(errorMessage = friendlyNetworkError(e, "Failed to complete job")) }
             }
         }
     }
@@ -280,7 +280,7 @@ class MechanicViewModel : ViewModel() {
                     _uiState.update { it.copy(errorMessage = msg) }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+                _uiState.update { it.copy(errorMessage = friendlyNetworkError(e, "Failed to generate bill")) }
             }
         }
     }

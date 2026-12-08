@@ -1,5 +1,7 @@
 package com.scet.garagex_application.ui.home
 
+import androidx.compose.ui.graphics.Color
+import com.scet.garagex_application.ui.theme.WarmCreamSurface
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -133,10 +135,10 @@ fun CustomerHomeScreen(
                             text = userName ?: "Customer",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = WarmCreamBeige
+                            color = Color.White
                         )
                         Surface(
-                            color = WarmCreamBeige.copy(alpha = 0.2f),
+                            color = Color.White.copy(alpha = 0.2f),
                             shape = RoundedCornerShape(6.dp),
                             modifier = Modifier.padding(top = 4.dp)
                         ) {
@@ -145,7 +147,7 @@ fun CustomerHomeScreen(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = WarmCreamBeige
+                                color = Color.White
                             )
                         }
                     }
@@ -242,7 +244,7 @@ fun CustomerHomeScreen(
                     title = {
                         Text(
                             text = "GarejX Workshop",
-                            color = WarmCreamBeige,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                     },
@@ -251,7 +253,7 @@ fun CustomerHomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Menu,
                                 contentDescription = "Menu",
-                                tint = WarmCreamBeige
+                                tint = Color.White
                             )
                         }
                     },
@@ -337,7 +339,7 @@ fun CustomerHomeScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = DeepBurgundy,
-                                        contentColor = WarmCreamBeige
+                                        contentColor = Color.White
                                     )
                                 ) {
                                     Icon(Icons.Default.Directions, null, modifier = Modifier.size(16.dp))
@@ -430,8 +432,8 @@ fun CustomerHomeScreen(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary,
-                            focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                            focusedContainerColor = WarmCreamSurface,
+                            unfocusedContainerColor = WarmCreamSurface,
                             focusedBorderColor = DeepBurgundy,
                             cursorColor = DeepBurgundy
                         )
@@ -465,7 +467,7 @@ fun CustomerHomeScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
                 ) {
-                    Text("Save & Connect", color = WarmCreamBeige)
+                    Text("Save & Connect", color = Color.White)
                 }
             },
             dismissButton = {

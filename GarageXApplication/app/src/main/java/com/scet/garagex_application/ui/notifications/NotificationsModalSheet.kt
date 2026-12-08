@@ -242,7 +242,7 @@ fun NotificationsModalSheet(
                                 },
                             shape = RoundedCornerShape(12.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (item.isRead) Color.White else DeepBurgundyContainer.copy(alpha = 0.25f)
+                                containerColor = if (item.isRead) com.scet.garagex_application.ui.theme.WarmCreamSurface else DeepBurgundyContainer.copy(alpha = 0.25f)
                             )
                         ) {
                             Row(

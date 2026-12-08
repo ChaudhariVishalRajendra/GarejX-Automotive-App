@@ -73,10 +73,10 @@ fun VehicleSpecsScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmCreamSurface)
             )
         },
-        containerColor = Color.White
+        containerColor = WarmCreamSurface
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -208,8 +208,8 @@ fun VehicleSpecsScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     focusedBorderColor = DeepBurgundyPrimary,
                     unfocusedBorderColor = WarmCreamOutline,
                     cursorColor = DeepBurgundyPrimary

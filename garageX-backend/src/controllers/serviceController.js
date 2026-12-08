@@ -3,7 +3,21 @@ const Service = require("../models/Service");
 const Appointment = require("../models/Appointment");
 const { isNonEmptyString, toFiniteNumber } = require("../utils/validators");
 
+async function ensureDefaultServices() {
+  const existing = await Service.findOne({ name: "Monsoon Shield Package" });
+  if (!existing) {
+    await Service.create({
+      name: "Monsoon Shield Package",
+      description: "40-Point Free Monsoon Checkup + Wiper Blades, Brake & Underbody Seal Inspection",
+      price: 1499,
+      estimatedTime: 90,
+      isActive: true
+    });
+  }
+}
+
 async function getServices(req, res) {
+  await ensureDefaultServices();
   const filter = req.user?.role === "ADMIN" ? {} : { isActive: true };
   const services = await Service.find(filter).sort({ name: 1 });
   res.json({ success: true, count: services.length, services });

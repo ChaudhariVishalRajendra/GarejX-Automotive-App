@@ -3,7 +3,12 @@ package com.scet.garagex_application.data.remote
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
-import com.google.gson.JsonDeserializer
+import com.google.gson.JsonElement
+import com.google.gson.TypeAdapter
+import com.google.gson.TypeAdapterFactory
+import com.google.gson.reflect.TypeToken
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonWriter
 import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.data.remote.dto.AppointmentDto
 import com.scet.garagex_application.data.remote.dto.ServiceDto
@@ -34,40 +39,55 @@ object RetrofitClient {
         getApiService(appCtx)
     }
 
+    private fun <T> stringOrObjectFactory(
+        targetClass: Class<T>,
+        fallbackFromId: (String) -> T
+    ): TypeAdapterFactory {
+        return object : TypeAdapterFactory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <R> create(gson: Gson, type: TypeToken<R>): TypeAdapter<R>? {
+                if (type.rawType != targetClass) return null
+                val delegate = gson.getDelegateAdapter(this, type) as TypeAdapter<T>
+                val elementAdapter = gson.getAdapter(JsonElement::class.java)
+                return object : TypeAdapter<T>() {
+                    override fun write(out: JsonWriter, value: T?) {
+                        delegate.write(out, value)
+                    }
+
+                    override fun read(reader: JsonReader): T? {
+                        val el = elementAdapter.read(reader)
+                        return when {
+                            el.isJsonNull -> null
+                            el.isJsonObject -> delegate.fromJsonTree(el)
+                            el.isJsonPrimitive && el.asJsonPrimitive.isString -> fallbackFromId(el.asString)
+                            else -> null
+                        }
+                    }
+                } as TypeAdapter<R>
+            }
+        }
+    }
+
     private val resilientGson: Gson by lazy {
-        val plainGson = Gson()
         GsonBuilder()
-            .registerTypeAdapter(UserDto::class.java, JsonDeserializer { json, _, _ ->
-                if (json.isJsonObject) plainGson.fromJson(json, UserDto::class.java)
-                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
-                    val id = json.asString
-                    UserDto(id = id, mongoId = id, name = "", email = "", phone = "", role = "USER", address = null, profileImage = null)
-                } else null
+            .registerTypeAdapterFactory(stringOrObjectFactory(UserDto::class.java) { id ->
+                UserDto(id = id, mongoId = id, name = "", email = "", phone = "", role = "USER", address = null, profileImage = null)
             })
-            .registerTypeAdapter(VehicleDto::class.java, JsonDeserializer { json, _, _ ->
-                if (json.isJsonObject) plainGson.fromJson(json, VehicleDto::class.java)
-                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
-                    VehicleDto(id = json.asString, vehicleNumber = "", brand = "", model = "", fuelType = "", manufacturingYear = null, kilometers = null, createdAt = null)
-                } else null
+            .registerTypeAdapterFactory(stringOrObjectFactory(VehicleDto::class.java) { id ->
+                VehicleDto(id = id, vehicleNumber = "", brand = "", model = "", fuelType = "", manufacturingYear = null, kilometers = null, createdAt = null)
             })
-            .registerTypeAdapter(ServiceDto::class.java, JsonDeserializer { json, _, _ ->
-                if (json.isJsonObject) plainGson.fromJson(json, ServiceDto::class.java)
-                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
-                    ServiceDto(id = json.asString, name = "", description = null, price = 0.0, duration = null, category = null)
-                } else null
+            .registerTypeAdapterFactory(stringOrObjectFactory(ServiceDto::class.java) { id ->
+                ServiceDto(id = id, name = "", description = null, price = 0.0, duration = null, category = null)
             })
-            .registerTypeAdapter(AppointmentDto::class.java, JsonDeserializer { json, _, _ ->
-                if (json.isJsonObject) plainGson.fromJson(json, AppointmentDto::class.java)
-                else if (json.isJsonPrimitive && json.asJsonPrimitive.isString) {
-                    AppointmentDto(
-                        id = json.asString, appointmentDate = null, status = null,
-                        problemDescription = null, estimatedCost = null, finalCost = null,
-                        mechanicNotes = null, customer = null, vehicle = null,
-                        service = null, mechanic = null, inspectionChecklist = null,
-                        rating = null, reviewComment = null, discountAmount = 0.0,
-                        couponCode = null, handedOverAt = null, createdAt = null
-                    )
-                } else null
+            .registerTypeAdapterFactory(stringOrObjectFactory(AppointmentDto::class.java) { id ->
+                AppointmentDto(
+                    id = id, appointmentDate = null, status = null,
+                    problemDescription = null, estimatedCost = null, finalCost = null,
+                    mechanicNotes = null, customer = null, vehicle = null,
+                    service = null, mechanic = null, inspectionChecklist = null,
+                    rating = null, reviewComment = null, discountAmount = 0.0,
+                    couponCode = null, handedOverAt = null, createdAt = null
+                )
             })
             .create()
     }
@@ -144,8 +164,9 @@ object RetrofitClient {
         return OkHttpClient.Builder()
             .addInterceptor(dynamicAndAuthInterceptor)
             .addInterceptor(loggingInterceptor)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(45, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .writeTimeout(45, TimeUnit.SECONDS)
             .build()
     }
 }

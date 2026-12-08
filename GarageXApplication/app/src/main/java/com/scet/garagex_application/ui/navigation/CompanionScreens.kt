@@ -46,7 +46,7 @@ fun HelpScreen() {
             TopAppBar(
                 title = { Text("Help & Support", fontWeight = FontWeight.Bold, color = DeepBurgundyPrimary) },
                 windowInsets = WindowInsets(0, 0, 0, 0),
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmCreamSurface)
             )
         },
         containerColor = WarmCreamBackground
@@ -62,7 +62,7 @@ fun HelpScreen() {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
@@ -122,7 +122,7 @@ fun HelpScreen() {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                    colors = CardDefaults.cardColors(containerColor = WarmCreamSurface)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(text = q, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = DeepBurgundyPrimary)
@@ -204,13 +204,13 @@ fun GoStoreScreen() {
                         Text("My Orders", color = DeepBurgundyPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = WarmCreamSurface)
             )
         },
         bottomBar = {
             if (totalItemsCount > 0) {
                 Surface(
-                    color = Color.White,
+                    color = WarmCreamSurface,
                     shadowElevation = 10.dp
                 ) {
                     Column(
@@ -227,7 +227,7 @@ fun GoStoreScreen() {
                             OutlinedTextField(
                                 value = couponCodeInput,
                                 onValueChange = { couponCodeInput = it.uppercase().take(24); couponStatusMsg = null },
-                                placeholder = { Text("Promo code (e.g. WELCOME200)", fontSize = 11.sp) },
+                                placeholder = { Text("Enter promo code", fontSize = 11.sp) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -453,7 +453,7 @@ fun GoStoreScreen() {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -471,7 +471,7 @@ fun GoStoreScreen() {
                                     modifier = Modifier.size(38.dp)
                                 )
                                 Surface(
-                                    color = Color.White.copy(alpha = 0.9f),
+                                    color = WarmCreamSurface.copy(alpha = 0.9f),
                                     shape = RoundedCornerShape(4.dp),
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
@@ -643,7 +643,7 @@ fun StoreOrdersModalSheet(onDismiss: () -> Unit) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                            colors = CardDefaults.cardColors(containerColor = WarmCreamSurface)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Row(

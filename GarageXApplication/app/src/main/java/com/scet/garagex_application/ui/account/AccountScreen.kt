@@ -202,7 +202,7 @@ fun AccountScreen(
                     .fillMaxWidth()
                     .clickable { showWalletLedger = true },
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Row(
@@ -282,7 +282,7 @@ fun AccountScreen(
                         ).show()
                     },
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Row(
@@ -345,7 +345,7 @@ fun AccountScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -512,7 +512,7 @@ fun AccountScreen(
     if (showProfileSheet) {
         ModalBottomSheet(
             onDismissRequest = { showProfileSheet = false },
-            containerColor = Color.White
+            containerColor = WarmCreamSurface
         ) {
             Column(
                 modifier = Modifier
@@ -585,7 +585,7 @@ fun AccountScreen(
 
         ModalBottomSheet(
             onDismissRequest = { showPreferencesSheet = false },
-            containerColor = Color.White
+            containerColor = WarmCreamSurface
         ) {
             Column(
                 modifier = Modifier
@@ -673,7 +673,7 @@ fun AccountScreen(
             ?: ("GX-" + (userProfile?.getEffectiveId()?.takeLast(5)?.uppercase() ?: "PRO1"))
         ModalBottomSheet(
             onDismissRequest = { showReferSheet = false },
-            containerColor = Color.White
+            containerColor = WarmCreamSurface
         ) {
             Column(
                 modifier = Modifier
@@ -767,7 +767,7 @@ fun AccountScreen(
     if (showWalletLedger) {
         ModalBottomSheet(
             onDismissRequest = { showWalletLedger = false },
-            containerColor = Color.White
+            containerColor = WarmCreamSurface
         ) {
             Column(
                 modifier = Modifier
@@ -978,8 +978,8 @@ fun WalletTopupDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundyPrimary,
                         cursorColor = DeepBurgundyPrimary
                     )
@@ -1234,8 +1234,8 @@ fun PartnerOnboardingDialog(
                     val fieldColors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                        focusedContainerColor = WarmCreamSurface,
+                        unfocusedContainerColor = WarmCreamSurface,
                         focusedBorderColor = DeepBurgundyPrimary,
                         unfocusedBorderColor = WarmCreamOutline,
                         cursorColor = DeepBurgundyPrimary

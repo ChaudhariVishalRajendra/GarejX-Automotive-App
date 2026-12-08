@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.RetrofitClient
@@ -143,18 +144,20 @@ fun SosRoadsideScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = WarmCreamSurface),
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
                         modifier = Modifier
                             .size(60.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFFFEBEE)),
+                            .background(if (LocalDarkTheme.current) Color(0xFF3E181B) else Color(0xFFFFEBEE)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -169,12 +172,16 @@ fun SosRoadsideScreen(
                         text = "Roadside Breakdown Assistance",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         text = "Average response time: 20-30 minutes",
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = TextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -247,8 +254,8 @@ fun SosRoadsideScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     focusedBorderColor = DeepBurgundyPrimary,
                     unfocusedBorderColor = WarmCreamOutline,
                     cursorColor = DeepBurgundyPrimary
@@ -267,8 +274,8 @@ fun SosRoadsideScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.White,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                    focusedContainerColor = WarmCreamSurface,
+                    unfocusedContainerColor = WarmCreamSurface,
                     focusedBorderColor = DeepBurgundyPrimary,
                     unfocusedBorderColor = WarmCreamOutline,
                     cursorColor = DeepBurgundyPrimary
@@ -278,7 +285,7 @@ fun SosRoadsideScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Surface(
-                color = Color.White,
+                color = WarmCreamSurface,
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -440,7 +447,9 @@ fun SosIssueTile(
             ),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) Color(0xFFFFEBEE) else Color.White
+            containerColor = if (isSelected) {
+                if (LocalDarkTheme.current) Color(0xFF3E181B) else Color(0xFFFFEBEE)
+            } else WarmCreamSurface
         )
     ) {
         Column(
