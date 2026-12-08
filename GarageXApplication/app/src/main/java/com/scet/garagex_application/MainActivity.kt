@@ -32,10 +32,12 @@ import com.scet.garagex_application.ui.theme.GarejXTheme
 import com.scet.garagex_application.ui.vehicles.VehicleViewModel
 import com.scet.garagex_application.ui.vehicles.VehiclesScreen
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.ui.navigation.MainAppShell
 import com.scet.garagex_application.ui.catalog.SelectBrandScreen
 import com.scet.garagex_application.ui.catalog.SelectModelBottomSheet
@@ -62,7 +64,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         enableEdgeToEdge()
 
         setContent {
-            GarejXTheme {
+            val tokenManager = remember { TokenManager(applicationContext) }
+            val isDarkMode by tokenManager.isDarkMode().collectAsState(initial = false)
+            GarejXTheme(darkTheme = isDarkMode) {
                 GarejXAppNavigation()
             }
         }
@@ -151,6 +155,9 @@ fun GarejXAppNavigation() {
                 },
                 onNavigateToOrders = {
                     navController.navigate("appointments")
+                },
+                onNavigateToBills = {
+                    navController.navigate("bills")
                 },
                 onNavigateToVehicles = {
                     navController.navigate("vehicles")

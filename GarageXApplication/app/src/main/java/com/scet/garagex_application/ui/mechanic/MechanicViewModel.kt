@@ -7,6 +7,7 @@ import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.AppointmentDto
 import com.scet.garagex_application.data.remote.dto.BillItemDto
 import com.scet.garagex_application.data.remote.dto.CreateBillRequest
+import com.scet.garagex_application.data.remote.dto.InspectionItemDto
 import com.scet.garagex_application.data.remote.dto.MechanicStats
 import com.scet.garagex_application.data.remote.dto.UpdateAppointmentRequest
 import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 data class MechanicUiState(
     val isLoading: Boolean = false,
@@ -64,10 +68,18 @@ class MechanicViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        errorMessage = e.localizedMessage ?: "Failed to connect to workshop server"
+                        errorMessage = friendlyNetworkError(e, "Failed to connect to workshop server")
                     )
                 }
             }
+        }
+    }
+
+    private fun friendlyNetworkError(e: Exception, fallback: String): String {
+        return when (e) {
+            is UnknownHostException, is ConnectException, is SocketTimeoutException ->
+                "Unable to connect to server. Please check your internet connection."
+            else -> e.localizedMessage ?: fallback
         }
     }
 
@@ -182,6 +194,56 @@ class MechanicViewModel : ViewModel() {
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(errorMessage = e.localizedMessage) }
+            }
+        }
+    }
+
+    fun saveInspectionChecklist(
+        context: Context,
+        appointmentId: String,
+        checklist: List<InspectionItemDto>
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, actionSuccessMessage = null) }
+            try {
+                val api = RetrofitClient.getApiService(context)
+                val resp = api.updateAppointment(
+                    appointmentId,
+                    UpdateAppointmentRequest(inspectionChecklist = checklist)
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update { it.copy(actionSuccessMessage = "Inspection checklist saved!") }
+                    GarejXNotificationHelper.syncAndNotify(context)
+                    loadWorkshopData(context)
+                } else {
+                    val msg = parseError(resp.errorBody()?.string(), "Failed to save inspection report")
+                    _uiState.update { it.copy(errorMessage = msg) }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = friendlyNetworkError(e, "Network error")) }
+            }
+        }
+    }
+
+    fun handOverVehicle(context: Context, appointmentId: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, actionSuccessMessage = null) }
+            try {
+                val api = RetrofitClient.getApiService(context)
+                val resp = api.updateAppointment(
+                    appointmentId,
+                    UpdateAppointmentRequest(status = "HANDED_OVER")
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update { it.copy(actionSuccessMessage = "Car marked as Handed Over to Customer!") }
+                    GarejXNotificationHelper.syncAndNotify(context)
+                    loadWorkshopData(context)
+                } else {
+                    val msg = parseError(resp.errorBody()?.string(), "Failed to mark car handover (${resp.code()})")
+                    _uiState.update { it.copy(errorMessage = msg) }
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(errorMessage = "Network error: Please check your internet connection.") }
             }
         }
     }

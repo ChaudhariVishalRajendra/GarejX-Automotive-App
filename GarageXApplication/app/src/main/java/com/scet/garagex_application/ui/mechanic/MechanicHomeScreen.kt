@@ -30,12 +30,22 @@ import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Refresh
+import com.scet.garagex_application.data.remote.dto.InspectionItemDto
+import com.scet.garagex_application.ui.appointments.BookingChatSheet
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -99,11 +110,15 @@ fun MechanicHomeScreen(
     onLogoutClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsState()
     val tokenManager = remember { TokenManager(context.applicationContext) }
 
     var showCompleteDialog by remember { mutableStateOf<AppointmentDto?>(null) }
     var showRejectDialog by remember { mutableStateOf<AppointmentDto?>(null) }
+    var showHandoverDialog by remember { mutableStateOf<AppointmentDto?>(null) }
+    var showChecklistDialog by remember { mutableStateOf<AppointmentDto?>(null) }
+    var chatJob by remember { mutableStateOf<AppointmentDto?>(null) }
     var showBillDialog by remember { mutableStateOf<AppointmentDto?>(null) }
     var unreadNotificationsCount by remember { mutableIntStateOf(0) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
@@ -112,7 +127,7 @@ fun MechanicHomeScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(lifecycleOwner) {
         viewModel.loadWorkshopData(context)
         GarejXNotificationHelper.ensureChannel(context)
         if (tokenManager.getNotificationsEnabledSync()) {
@@ -123,9 +138,11 @@ fun MechanicHomeScreen(
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        while (true) {
-            unreadNotificationsCount = GarejXNotificationHelper.syncAndNotify(context)
-            delay(20_000L)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                unreadNotificationsCount = GarejXNotificationHelper.syncAndNotify(context)
+                delay(20_000L)
+            }
         }
     }
 
@@ -151,8 +168,9 @@ fun MechanicHomeScreen(
                             fontWeight = FontWeight.Bold,
                             color = WarmCreamBeige
                         )
+                        val ratingSuffix = if (uiState.stats.reviewCount > 0) " • ${uiState.stats.averageRating}★ (${uiState.stats.reviewCount})" else ""
                         Text(
-                            text = "Technician Console",
+                            text = "Technician Console$ratingSuffix",
                             style = MaterialTheme.typography.labelSmall,
                             color = WarmCreamBeige.copy(alpha = 0.8f)
                         )
@@ -274,7 +292,7 @@ fun MechanicHomeScreen(
                         )
                         StatMetricCard(
                             title = "Completed",
-                            count = uiState.stats.completed,
+                            count = uiState.stats.completed + uiState.stats.handedOver,
                             icon = Icons.Default.CheckCircle,
                             color = StatusCompleted,
                             modifier = Modifier.weight(1f)
@@ -313,8 +331,11 @@ fun MechanicHomeScreen(
                             onAcceptJob = { viewModel.acceptJob(context, job.getEffectiveId()) },
                             onOpenRejectDialog = { showRejectDialog = job },
                             onStartJob = { viewModel.startServicing(context, job.getEffectiveId()) },
+                            onOpenChecklistDialog = { showChecklistDialog = job },
+                            onOpenChat = { chatJob = job },
                             onOpenFinishDialog = { showCompleteDialog = job },
-                            onOpenBillDialog = { showBillDialog = job }
+                            onOpenBillDialog = { showBillDialog = job },
+                            onOpenHandoverDialog = { showHandoverDialog = job }
                         )
                     }
                 }
@@ -341,6 +362,57 @@ fun MechanicHomeScreen(
                 viewModel.rejectJob(context, job.getEffectiveId(), reason)
                 showRejectDialog = null
             }
+        )
+    }
+
+    showHandoverDialog?.let { job ->
+        AlertDialog(
+            onDismissRequest = { showHandoverDialog = null },
+            title = { Text("Confirm Car Handover") },
+            text = {
+                Text(
+                    "Confirm that ${job.vehicle?.brand ?: "car"} (${job.vehicle?.vehicleNumber ?: ""}) has been handed over to ${job.customer?.name ?: "the customer"}?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.handOverVehicle(context, job.getEffectiveId())
+                        showHandoverDialog = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StatusCompleted,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Yes, Hand Over", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHandoverDialog = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    showChecklistDialog?.let { job ->
+        InspectionChecklistDialog(
+            job = job,
+            onDismiss = { showChecklistDialog = null },
+            onSave = { checklist ->
+                viewModel.saveInspectionChecklist(context, job.getEffectiveId(), checklist)
+                showChecklistDialog = null
+            }
+        )
+    }
+
+    chatJob?.let { job ->
+        BookingChatSheet(
+            appointmentId = job.getEffectiveId(),
+            currentUserRole = "MECHANIC",
+            partnerTitle = job.customer?.name ?: "Customer",
+            onDismiss = { chatJob = null }
         )
     }
 
@@ -435,8 +507,11 @@ fun MechanicJobItemCard(
     onAcceptJob: () -> Unit,
     onOpenRejectDialog: () -> Unit,
     onStartJob: () -> Unit,
+    onOpenChecklistDialog: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
     onOpenFinishDialog: () -> Unit,
-    onOpenBillDialog: () -> Unit
+    onOpenBillDialog: () -> Unit,
+    onOpenHandoverDialog: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -481,19 +556,28 @@ fun MechanicJobItemCard(
                     fontWeight = FontWeight.SemiBold
                 )
 
-                if (!job.customer?.phone.isNullOrBlank()) {
-                    IconButton(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${job.customer.phone}"))
-                            context.startActivity(intent)
-                        },
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onOpenChat, modifier = Modifier.size(32.dp)) {
                         Icon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = "Call Customer",
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = "Chat Customer",
                             tint = DeepBurgundy
                         )
+                    }
+                    if (!job.customer?.phone.isNullOrBlank()) {
+                        IconButton(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${job.customer.phone}"))
+                                context.startActivity(intent)
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Call,
+                                contentDescription = "Call Customer",
+                                tint = DeepBurgundy
+                            )
+                        }
                     }
                 }
             }
@@ -516,7 +600,7 @@ fun MechanicJobItemCard(
 
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Service: ${job.service?.name ?: "Car Service"} • Date: ${job.appointmentDate?.take(10) ?: "N/A"}",
+                text = "Service: ${job.service?.name ?: "Car Service"} • Date: ${job.appointmentDate?.take(10) ?: "N/A"} (${job.timeSlot ?: "09:00 AM - 11:00 AM"})",
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedSageGrey
             )
@@ -599,35 +683,159 @@ fun MechanicJobItemCard(
                 }
 
                 "IN_PROGRESS" -> {
-                    Button(
-                        onClick = onOpenFinishDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = StatusCompleted,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Mark Repairs Completed", fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onOpenChecklistDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Checklist, contentDescription = null, tint = DeepBurgundy)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Digital Inspection Checklist", color = DeepBurgundy, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = onOpenFinishDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StatusCompleted,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Mark Repairs Completed", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
 
                 "COMPLETED" -> {
-                    OutlinedButton(
-                        onClick = onOpenBillDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onOpenBillDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Receipt, contentDescription = null, tint = DeepBurgundy)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Generate Itemized Bill", color = DeepBurgundy, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = onOpenHandoverDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StatusCompleted,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(imageVector = Icons.Default.DirectionsCar, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Mark Car Handed Over", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                "HANDED_OVER" -> {
+                    Surface(
+                        color = StatusCompleted.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(imageVector = Icons.Default.Receipt, contentDescription = null, tint = DeepBurgundy)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Generate Itemized Bill", color = DeepBurgundy, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = StatusCompleted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Car Handed Over to Customer",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = StatusCompleted
+                            )
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun InspectionChecklistDialog(
+    job: AppointmentDto,
+    onDismiss: () -> Unit,
+    onSave: (List<InspectionItemDto>) -> Unit
+) {
+    val defaultItems = remember(job.getEffectiveId()) {
+        val existing = job.inspectionChecklist.orEmpty()
+        if (existing.isNotEmpty()) existing
+        else listOf(
+            "Engine Oil & Filter",
+            "Brake Pads & Fluid",
+            "Battery Health",
+            "Tyres & Wheel Alignment",
+            "AC Cooling",
+            "Lights & Wipers"
+        ).map { InspectionItemDto(item = it, status = "GOOD") }
+    }
+    val statuses = remember { mutableStateMapOf<String, String>().apply {
+        defaultItems.forEach { put(it.item, it.status) }
+    } }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Vehicle Inspection Checklist") },
+        text = {
+            LazyColumn(
+                modifier = Modifier.height(340.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(defaultItems.size) { idx ->
+                    val name = defaultItems[idx].item
+                    val cur = statuses[name] ?: "GOOD"
+                    Column {
+                        Text(name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = DeepBurgundy)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("GOOD" to "Good", "FAIR" to "Fair", "NEEDS_ATTENTION" to "Replace").forEach { (code, label) ->
+                                FilterChip(
+                                    selected = cur == code,
+                                    onClick = { statuses[name] = code },
+                                    label = { Text(label, fontSize = 11.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = DeepBurgundy,
+                                        selectedLabelColor = Color.White
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val result = defaultItems.map {
+                        InspectionItemDto(item = it.item, status = statuses[it.item] ?: "GOOD")
+                    }
+                    onSave(result)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
+            ) {
+                Text("Save Report", color = WarmCreamBeige)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

@@ -3,7 +3,7 @@ import api from "../api";
 import { PageHead, SearchBox, Modal, Select, Badge, Empty, ErrorBox } from "../components/UI";
 import { UserCog, RefreshCw, Trash2 } from "lucide-react";
 
-const ASSIGN_BLOCKED_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+const ASSIGN_BLOCKED_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED", "HANDED_OVER", "CANCELLED"];
 
 function getIstDayKey(dateInput) {
   const d = new Date(dateInput);
@@ -62,6 +62,19 @@ export default function AppointmentsPage() {
     }
   }
 
+  async function markHandedOver(appt) {
+    if (!confirm(`Confirm car handover for ${appt.vehicle?.vehicleNumber || "vehicle"} to ${appt.customer?.name || "customer"}?`)) {
+      return;
+    }
+    setError("");
+    try {
+      await api.put(`/appointments/${appt._id}`, { status: "HANDED_OVER" });
+      await load();
+    } catch (e) {
+      setError(e.response?.data?.message || "Failed to update handover status");
+    }
+  }
+
   async function removeAppointment(appt) {
     if (!confirm(`Delete ${appt.customer?.name || "customer"}'s ${appt.service?.name || "service"} booking permanently?`)) {
       return;
@@ -110,11 +123,13 @@ export default function AppointmentsPage() {
                           <td><b>{a.vehicle?.vehicleNumber || "—"}</b><small>{a.service?.name || "—"}</small></td>
                           <td>
                             {new Date(a.appointmentDate).toLocaleDateString()}
+                            {a.timeSlot && <small>{a.timeSlot}</small>}
                             {isPast && <small style={{ color: "#bd4352" }}>Past Date</small>}
                           </td>
                           <td>{a.mechanic?.name || <span className="muted">Unassigned</span>}</td>
                           <td>
                             <Badge type={a.status}>{a.status.replaceAll("_", " ")}</Badge>
+                            {a.rating && <small style={{ color: "#147d4e", fontWeight: 700 }}>{a.rating}★ {a.reviewComment || ""}</small>}
                             {a.mechanicNotes && <small>{a.mechanicNotes}</small>}
                           </td>
                           <td className="row-actions">
@@ -126,6 +141,15 @@ export default function AppointmentsPage() {
                             >
                               <UserCog size={15} /> Assign
                             </button>
+                            {a.status === "COMPLETED" && (
+                              <button
+                                className="primary sm"
+                                title="Mark vehicle handed over to customer"
+                                onClick={() => markHandedOver(a)}
+                              >
+                                Hand Over
+                              </button>
+                            )}
                             <button
                               className="icon-btn danger"
                               title="Delete service appointment"

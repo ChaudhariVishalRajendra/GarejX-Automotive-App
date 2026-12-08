@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.ui.account.AccountScreen
 import com.scet.garagex_application.ui.notifications.GarejXNotificationHelper
@@ -41,10 +44,12 @@ fun MainAppShell(
     onNavigateToSelectBrand: () -> Unit,
     onNavigateToBooking: (String) -> Unit,
     onNavigateToOrders: () -> Unit,
+    onNavigateToBills: () -> Unit = {},
     onNavigateToVehicles: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val tokenManager = remember { TokenManager(context.applicationContext) }
     var currentTab by remember { mutableStateOf(initialTab) }
     var unreadNotificationsCount by remember { mutableIntStateOf(0) }
@@ -54,7 +59,7 @@ fun MainAppShell(
         contract = ActivityResultContracts.RequestPermission()
     ) { }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(lifecycleOwner) {
         GarejXNotificationHelper.ensureChannel(context)
         if (tokenManager.getNotificationsEnabledSync()) {
             NotificationSyncScheduler.schedule(context)
@@ -64,9 +69,11 @@ fun MainAppShell(
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        while (true) {
-            unreadNotificationsCount = GarejXNotificationHelper.syncAndNotify(context)
-            delay(20_000L)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                unreadNotificationsCount = GarejXNotificationHelper.syncAndNotify(context)
+                delay(20_000L)
+            }
         }
     }
 
@@ -132,6 +139,7 @@ fun MainAppShell(
                 SuperAppTab.ACCOUNT -> {
                     AccountScreen(
                         onNavigateToOrders = onNavigateToOrders,
+                        onNavigateToBills = onNavigateToBills,
                         onNavigateToVehicles = onNavigateToVehicles,
                         onNavigateToHelp = { currentTab = SuperAppTab.HELP },
                         onLogout = onLogout

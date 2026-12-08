@@ -338,7 +338,7 @@ fun AppointmentStatusBadge(status: String) {
         "ASSIGNED" -> Color(0xFF7B1FA2).copy(alpha = 0.15f) to Color(0xFF7B1FA2)
         "ACCEPTED" -> Color(0xFF1565C0).copy(alpha = 0.15f) to Color(0xFF1565C0)
         "IN_PROGRESS" -> StatusInProgress.copy(alpha = 0.15f) to StatusInProgress
-        "COMPLETED" -> StatusCompleted.copy(alpha = 0.15f) to StatusCompleted
+        "COMPLETED", "HANDED_OVER" -> StatusCompleted.copy(alpha = 0.15f) to StatusCompleted
         "CANCELLED", "REJECTED" -> Color.Red.copy(alpha = 0.15f) to Color.Red
         else -> MutedSageGrey.copy(alpha = 0.15f) to MutedSageGrey
     }

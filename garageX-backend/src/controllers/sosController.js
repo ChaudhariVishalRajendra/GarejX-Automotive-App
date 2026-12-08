@@ -65,8 +65,33 @@ exports.getSOSRequests = async (req, res) => {
     if (req.user.role !== "ADMIN") {
       query = { user: req.user.id };
     }
-    const list = await SOSRequest.find(query).sort({ createdAt: -1 });
+    const list = await SOSRequest.find(query).populate("user", "name email phone").sort({ createdAt: -1 });
     res.json({ success: true, count: list.length, sosRequests: list });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateSOSStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!["OPEN", "DISPATCHED", "RESOLVED", "CANCELLED"].includes(status)) {
+      return res.status(400).json({ success: false, message: "Invalid SOS status" });
+    }
+    const sos = await SOSRequest.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    );
+    if (!sos) return res.status(404).json({ success: false, message: "SOS request not found" });
+    await createNotification({
+      userId: sos.user,
+      title: `SOS Request ${status}`,
+      message: `Your emergency roadside assistance request is now ${status}.`,
+      type: "SOS",
+      referenceId: sos._id
+    });
+    res.json({ success: true, sos });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

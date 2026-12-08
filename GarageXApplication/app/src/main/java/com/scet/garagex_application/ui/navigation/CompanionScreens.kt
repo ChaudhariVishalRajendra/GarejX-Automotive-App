@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
+import com.scet.garagex_application.data.remote.dto.StoreOrderDto
 import com.scet.garagex_application.data.remote.dto.StoreOrderItemPayload
 import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
 import com.scet.garagex_application.data.remote.dto.WalletPayRequest
@@ -167,9 +168,15 @@ fun GoStoreScreen() {
     var isCheckingOut by remember { mutableStateOf(false) }
     var orderBanner by remember { mutableStateOf<String?>(null) }
     var errorBanner by remember { mutableStateOf<String?>(null) }
+    var showOrdersSheet by remember { mutableStateOf(false) }
+    var couponCodeInput by remember { mutableStateOf("") }
+    var appliedCoupon by remember { mutableStateOf<String?>(null) }
+    var couponDiscount by remember { mutableStateOf(0.0) }
+    var couponStatusMsg by remember { mutableStateOf<String?>(null) }
 
     val totalItemsCount = cart.values.sum()
-    val totalAmount = storeItems.sumOf { item -> (cart[item.name] ?: 0) * item.priceValue }
+    val rawTotalAmount = storeItems.sumOf { item -> (cart[item.name] ?: 0) * item.priceValue }
+    val totalAmount = (rawTotalAmount - couponDiscount).coerceAtLeast(1.0)
 
     fun buildPayloadItems(): List<StoreOrderItemPayload> {
         return storeItems.mapNotNull { item ->
@@ -190,6 +197,13 @@ fun GoStoreScreen() {
                     }
                 },
                 windowInsets = WindowInsets(0, 0, 0, 0),
+                actions = {
+                    TextButton(onClick = { showOrdersSheet = true }) {
+                        Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = DeepBurgundyPrimary, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("My Orders", color = DeepBurgundyPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
             )
         },
@@ -205,6 +219,48 @@ fun GoStoreScreen() {
                             .navigationBarsPadding()
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = couponCodeInput,
+                                onValueChange = { couponCodeInput = it.uppercase().take(24); couponStatusMsg = null },
+                                placeholder = { Text("Promo code (e.g. WELCOME200)", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    val code = couponCodeInput.trim()
+                                    if (code.isBlank()) return@TextButton
+                                    scope.launch {
+                                        val res = runCatching { RetrofitClient.apiService.validateCoupon(code, rawTotalAmount) }.getOrNull()
+                                        if (res?.isSuccessful == true && res.body()?.success == true) {
+                                            val b = res.body()!!
+                                            appliedCoupon = b.code
+                                            couponDiscount = b.discount
+                                            couponStatusMsg = b.message
+                                        } else {
+                                            appliedCoupon = null
+                                            couponDiscount = 0.0
+                                            couponStatusMsg = "Invalid or ineligible coupon"
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text("Apply", color = DeepBurgundyPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                        if (!couponStatusMsg.isNullOrBlank()) {
+                            Text(
+                                text = couponStatusMsg!!,
+                                fontSize = 11.sp,
+                                color = if (couponDiscount > 0) EmeraldBadgeGreen else MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,11 +295,14 @@ fun GoStoreScreen() {
                                         errorBanner = null
                                         try {
                                             val res = RetrofitClient.apiService.payWithWallet(
-                                                WalletPayRequest(purpose = "GOSTORE", items = items)
+                                                WalletPayRequest(purpose = "GOSTORE", items = items, couponCode = appliedCoupon)
                                             )
                                             if (res.isSuccessful && res.body()?.success == true) {
                                                 val oid = res.body()?.storeOrderId?.takeLast(6)?.uppercase() ?: "OK"
                                                 cart.clear()
+                                                appliedCoupon = null
+                                                couponDiscount = 0.0
+                                                couponCodeInput = ""
                                                 orderBanner = "✓ Order #$oid placed via GarejX Wallet!"
                                                 GarejXNotificationHelper.syncAndNotify(context)
                                             } else {
@@ -278,7 +337,7 @@ fun GoStoreScreen() {
                                         errorBanner = null
                                         try {
                                             val orderRes = RetrofitClient.apiService.createPaymentOrder(
-                                                CreatePaymentOrderRequest(purpose = "GOSTORE", items = items)
+                                                CreatePaymentOrderRequest(purpose = "GOSTORE", items = items, couponCode = appliedCoupon)
                                             )
                                             if (orderRes.isSuccessful && orderRes.body()?.success == true) {
                                                 val order = orderRes.body()!!
@@ -506,6 +565,131 @@ fun GoStoreScreen() {
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showOrdersSheet) {
+        StoreOrdersModalSheet(onDismiss = { showOrdersSheet = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StoreOrdersModalSheet(onDismiss: () -> Unit) {
+    var orders by remember { mutableStateOf<List<StoreOrderDto>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            val res = RetrofitClient.apiService.getStoreOrders()
+            if (res.isSuccessful && res.body()?.success == true) {
+                orders = res.body()!!.orders
+            }
+        }
+        isLoading = false
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = WarmCreamBackground
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                text = "My GoStore Orders",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = DeepBurgundyPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = DeepBurgundyPrimary)
+                }
+            } else if (orders.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(140.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("No GoStore orders placed yet", color = TextSecondary)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(orders.size) { idx ->
+                        val o = orders[idx]
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Order #${o.id.takeLast(6).uppercase()}",
+                                        fontWeight = FontWeight.Bold,
+                                        color = DeepBurgundyPrimary
+                                    )
+                                    Surface(
+                                        color = if (o.status == "DELIVERED") BadgeContainerGreen else WarmCreamSurfaceVariant,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = o.status,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (o.status == "DELIVERED") EmeraldBadgeGreen else DeepBurgundyPrimary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = o.items.joinToString(", ") { "${it.name} x${it.quantity}" },
+                                    fontSize = 12.sp,
+                                    color = TextSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "${o.paymentMethod} • ${o.createdAt?.take(10) ?: ""}",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
+                                    )
+                                    Text(
+                                        text = "₹${o.totalAmount.toInt()}",
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextPrimary
+                                    )
                                 }
                             }
                         }

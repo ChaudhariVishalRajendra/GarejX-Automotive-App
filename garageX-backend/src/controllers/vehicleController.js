@@ -13,7 +13,19 @@ const TRANSMISSIONS = ["MANUAL", "AUTOMATIC"];
 
 async function createVehicle(req, res) {
   try {
-    const { vehicleNumber, brand, model, fuelType, transmission, carImageUrl, manufacturingYear, kilometers } = req.body;
+    const {
+      vehicleNumber,
+      brand,
+      model,
+      fuelType,
+      transmission,
+      carImageUrl,
+      manufacturingYear,
+      kilometers,
+      insuranceExpiryDate,
+      pucExpiryDate,
+      nextServiceDate
+    } = req.body;
 
     if (!isValidVehicleNumber(vehicleNumber)) {
       return res.status(400).json({ success: false, message: "Enter a valid Indian registration number (e.g. MH12AB1234)" });
@@ -48,7 +60,10 @@ async function createVehicle(req, res) {
       transmission: transmission || "MANUAL",
       carImageUrl: typeof carImageUrl === "string" ? carImageUrl.trim() : "",
       manufacturingYear: manufacturingYear !== undefined && manufacturingYear !== null ? Number(manufacturingYear) : undefined,
-      kilometers: parsedKm
+      kilometers: parsedKm,
+      insuranceExpiryDate: insuranceExpiryDate ? new Date(insuranceExpiryDate) : null,
+      pucExpiryDate: pucExpiryDate ? new Date(pucExpiryDate) : null,
+      nextServiceDate: nextServiceDate ? new Date(nextServiceDate) : null
     });
 
     res.status(201).json({ success: true, message: "Vehicle created", vehicle });
@@ -123,6 +138,15 @@ async function updateVehicle(req, res) {
       }
       vehicle.kilometers = parsedKm;
     }
+    if (req.body.insuranceExpiryDate !== undefined) {
+      vehicle.insuranceExpiryDate = req.body.insuranceExpiryDate ? new Date(req.body.insuranceExpiryDate) : null;
+    }
+    if (req.body.pucExpiryDate !== undefined) {
+      vehicle.pucExpiryDate = req.body.pucExpiryDate ? new Date(req.body.pucExpiryDate) : null;
+    }
+    if (req.body.nextServiceDate !== undefined) {
+      vehicle.nextServiceDate = req.body.nextServiceDate ? new Date(req.body.nextServiceDate) : null;
+    }
 
     await vehicle.save();
     res.json({ success: true, message: "Vehicle updated", vehicle });
@@ -144,7 +168,7 @@ async function deleteVehicle(req, res) {
 
   const activeAppt = await Appointment.findOne({
     vehicle: vehicle._id,
-    status: { $in: ["PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS"] }
+    status: { $in: ["PENDING", "CONFIRMED", "ASSIGNED", "ACCEPTED", "IN_PROGRESS"] }
   });
   if (activeAppt) {
     return res.status(409).json({ success: false, message: "Cannot delete a vehicle with active appointments" });

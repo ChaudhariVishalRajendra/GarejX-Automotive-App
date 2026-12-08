@@ -22,9 +22,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,13 +83,20 @@ fun AppointmentDetailScreen(
     onNavigateBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsState()
     var showCancelDialog by remember { mutableStateOf(false) }
+    var showChatSheet by remember { mutableStateOf(false) }
+    var selectedRating by remember { mutableIntStateOf(5) }
+    var reviewText by remember { mutableStateOf("") }
 
-    LaunchedEffect(appointmentId) {
-        while (true) {
-            viewModel.loadAppointmentDetail(context, appointmentId)
-            delay(20_000L)
+    LaunchedEffect(appointmentId, lifecycleOwner) {
+        viewModel.loadAppointmentDetail(context, appointmentId, silent = false)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(20_000L)
+                viewModel.loadAppointmentDetail(context, appointmentId, silent = true)
+            }
         }
     }
 
@@ -175,11 +192,17 @@ fun AppointmentDetailScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            Text(
+                                text = "Schedule: ${appt.appointmentDate?.take(10) ?: ""} (${appt.timeSlot ?: "09:00 AM - 11:00 AM"})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedSageGrey
+                            )
                             if (appt.estimatedCost != null) {
                                 Text(
-                                    text = "Estimated: ₹${appt.estimatedCost.toInt()}",
+                                    text = "Estimated: ₹${appt.estimatedCost.toInt()}${if (!appt.couponCode.isNullOrBlank()) " (Coupon ${appt.couponCode} applied)" else ""}",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MutedSageGrey
+                                    color = DeepBurgundy,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
@@ -256,27 +279,80 @@ fun AppointmentDetailScreen(
                                     }
                                 }
 
-                                if (!appt.mechanic.phone.isNullOrBlank()) {
-                                    Button(
-                                        onClick = {
-                                            val dialIntent = Intent(Intent.ACTION_DIAL).apply {
-                                                data = Uri.parse("tel:${appt.mechanic.phone}")
-                                            }
-                                            context.startActivity(dialIntent)
-                                        },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = DeepBurgundy,
-                                            contentColor = WarmCreamBeige
-                                        )
-                                    ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    IconButton(onClick = { showChatSheet = true }) {
                                         Icon(
-                                            imageVector = Icons.Default.Call,
-                                            contentDescription = "Call",
-                                            modifier = Modifier.size(16.dp)
+                                            imageVector = Icons.Default.Chat,
+                                            contentDescription = "Chat with Mechanic",
+                                            tint = DeepBurgundy
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Call")
+                                    }
+                                    if (!appt.mechanic.phone.isNullOrBlank()) {
+                                        Button(
+                                            onClick = {
+                                                val dialIntent = Intent(Intent.ACTION_DIAL).apply {
+                                                    data = Uri.parse("tel:${appt.mechanic.phone}")
+                                                }
+                                                context.startActivity(dialIntent)
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = DeepBurgundy,
+                                                contentColor = WarmCreamBeige
+                                            )
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Call,
+                                                contentDescription = "Call",
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Call")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!appt.inspectionChecklist.isNullOrEmpty()) {
+                    item {
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Digital Car Inspection Report",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepBurgundy
+                                )
+                                appt.inspectionChecklist.forEach { chk ->
+                                    val statusColor = when (chk.status) {
+                                        "GOOD" -> StatusCompleted
+                                        "FAIR" -> StatusInProgress
+                                        else -> MaterialTheme.colorScheme.error
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(chk.item, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        Surface(
+                                            color = statusColor.copy(alpha = 0.14f),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text(
+                                                text = chk.status.replace("_", " "),
+                                                color = statusColor,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -326,6 +402,39 @@ fun AppointmentDetailScreen(
                             Text("Cancel Appointment")
                         }
                     }
+                } else if (status == "HANDED_OVER") {
+                    item {
+                        Surface(
+                            color = StatusCompleted.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = StatusCompleted
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Car Handed Over to Customer",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = StatusCompleted
+                                    )
+                                    Text(
+                                        text = "Delivered${if (!appt.handedOverAt.isNullOrBlank()) " on ${appt.handedOverAt.take(10)}" else ""}. Thank you for servicing with GarejX!",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
                 } else if (status == "ASSIGNED" || status == "ACCEPTED" || status == "IN_PROGRESS") {
                     item {
                         Surface(
@@ -342,8 +451,83 @@ fun AppointmentDetailScreen(
                         }
                     }
                 }
+
+                if (status == "COMPLETED" || status == "HANDED_OVER") {
+                    item {
+                        ElevatedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = if (appt.rating != null) "Your Service Rating" else "Rate Your Service Experience",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepBurgundy
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                if (appt.rating != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        repeat(5) { i ->
+                                            Icon(
+                                                imageVector = Icons.Default.Star,
+                                                contentDescription = null,
+                                                tint = if (i < appt.rating) Color(0xFFFFB300) else MutedSageGrey.copy(alpha = 0.4f)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("${appt.rating}/5", fontWeight = FontWeight.Bold, color = DeepBurgundy)
+                                    }
+                                    if (!appt.reviewComment.isNullOrBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(appt.reviewComment, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        (1..5).forEach { star ->
+                                            IconButton(onClick = { selectedRating = star }) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Star,
+                                                    contentDescription = "$star star",
+                                                    tint = if (star <= selectedRating) Color(0xFFFFB300) else MutedSageGrey.copy(alpha = 0.4f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = reviewText,
+                                        onValueChange = { reviewText = it.take(400) },
+                                        label = { Text("Share feedback (optional)") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = Color.White
+                                        )
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(
+                                        onClick = { viewModel.submitReview(context, appointmentId, selectedRating, reviewText) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
+                                    ) {
+                                        Text("Submit Review", color = WarmCreamBeige, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showChatSheet && appt != null) {
+        BookingChatSheet(
+            appointmentId = appointmentId,
+            currentUserRole = "USER",
+            partnerTitle = appt.mechanic?.name ?: "Mechanic",
+            onDismiss = { showChatSheet = false }
+        )
     }
 
     if (showCancelDialog) {
@@ -380,7 +564,8 @@ fun VerticalStatusStepper(currentStatus: String) {
         "ASSIGNED" to "Mechanic Assigned",
         "ACCEPTED" to "Accepted by Mechanic",
         "IN_PROGRESS" to "Vehicle Under Repair in Bay",
-        "COMPLETED" to "Repairs Completed / Ready for Pickup"
+        "COMPLETED" to "Repairs Completed / Ready for Pickup",
+        "HANDED_OVER" to "Car Handed Over to Customer"
     )
 
     val currentStepIndex = when (currentStatus) {
@@ -390,6 +575,7 @@ fun VerticalStatusStepper(currentStatus: String) {
         "ACCEPTED" -> 3
         "IN_PROGRESS" -> 4
         "COMPLETED" -> 5
+        "HANDED_OVER" -> 6
         "CANCELLED", "REJECTED" -> -1
         else -> 0
     }

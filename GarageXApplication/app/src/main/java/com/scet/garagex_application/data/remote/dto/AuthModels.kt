@@ -7,7 +7,10 @@ data class LoginRequest(
     val email: String,
 
     @SerializedName("password")
-    val password: String
+    val password: String,
+
+    @SerializedName("referralCode")
+    val referralCode: String? = null
 )
 
 data class RegisterRequest(
@@ -21,7 +24,10 @@ data class RegisterRequest(
     val phone: String,
 
     @SerializedName("password")
-    val password: String
+    val password: String,
+
+    @SerializedName("referralCode")
+    val referralCode: String? = null
 )
 
 data class UserDto(
@@ -56,7 +62,10 @@ data class UserDto(
     val walletBalance: Double? = 1500.0,
 
     @SerializedName("isClubMember")
-    val isClubMember: Boolean? = false
+    val isClubMember: Boolean? = false,
+
+    @SerializedName("referralCode")
+    val referralCode: String? = null
 ) {
 
     fun getEffectiveId(): String = id ?: mongoId ?: ""

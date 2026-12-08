@@ -1,5 +1,6 @@
 package com.scet.garagex_application.ui.vehicles
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,7 +18,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +44,8 @@ fun VehiclesScreen(
     onNavigateToAddVehicle: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    var reminderTarget by remember { mutableStateOf<VehicleDto?>(null) }
     val listState = rememberLazyListState()
 
     val isFabExpanded by remember {
@@ -190,6 +195,7 @@ fun VehiclesScreen(
                                 vehicle = vehicle,
                                 isActive = isActive,
                                 onSetActive = { viewModel.setActiveVehicle(vehicle.getEffectiveId()) },
+                                onOpenReminders = { reminderTarget = vehicle },
                                 onDelete = { viewModel.deleteVehicle(vehicle.getEffectiveId()) }
                             )
                         }
@@ -205,6 +211,24 @@ fun VehiclesScreen(
                 onDismiss = { viewModel.closeAddDialog() }
             )
         }
+
+        reminderTarget?.let { targetVehicle ->
+            VehicleRemindersDialog(
+                vehicle = targetVehicle,
+                onDismiss = { reminderTarget = null },
+                onSave = { ins, puc, svc ->
+                    viewModel.updateVehicleReminders(
+                        vehicleId = targetVehicle.getEffectiveId(),
+                        insuranceDate = ins,
+                        pucDate = puc,
+                        nextServiceDate = svc
+                    ) {
+                        reminderTarget = null
+                        Toast.makeText(context, "Reminders saved!", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -213,6 +237,7 @@ fun VehicleCardItem(
     vehicle: VehicleDto,
     isActive: Boolean = false,
     onSetActive: () -> Unit = {},
+    onOpenReminders: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     OutlinedCard(
@@ -304,6 +329,24 @@ fun VehicleCardItem(
                 }
             }
 
+            if (!vehicle.insuranceExpiryDate.isNullOrBlank() ||
+                !vehicle.pucExpiryDate.isNullOrBlank() ||
+                !vehicle.nextServiceDate.isNullOrBlank()
+            ) {
+                Spacer(modifier = Modifier.height(8.dp))
+                val parts = buildList {
+                    vehicle.insuranceExpiryDate?.take(10)?.let { add("Ins: $it") }
+                    vehicle.pucExpiryDate?.take(10)?.let { add("PUC: $it") }
+                    vehicle.nextServiceDate?.take(10)?.let { add("Svc: $it") }
+                }
+                Text(
+                    text = parts.joinToString(" • "),
+                    fontSize = 11.sp,
+                    color = DeepBurgundyPrimary,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
 
             Row(
@@ -344,9 +387,109 @@ fun VehicleCardItem(
                         Text(text = "Set as Active", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
+
+                TextButton(onClick = onOpenReminders) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = "Reminders",
+                        tint = DeepBurgundyPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Reminders", fontSize = 12.sp, color = DeepBurgundyPrimary)
+                }
             }
         }
     }
+}
+
+@Composable
+fun VehicleRemindersDialog(
+    vehicle: VehicleDto,
+    onDismiss: () -> Unit,
+    onSave: (ins: String?, puc: String?, nextSvc: String?) -> Unit
+) {
+    var insuranceDate by remember { mutableStateOf(vehicle.insuranceExpiryDate?.take(10) ?: "") }
+    var pucDate by remember { mutableStateOf(vehicle.pucExpiryDate?.take(10) ?: "") }
+    var nextServiceDate by remember { mutableStateOf(vehicle.nextServiceDate?.take(10) ?: "") }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    fun isValidDateOrEmpty(value: String): Boolean {
+        val v = value.trim()
+        return v.isEmpty() || Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(v)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Car Reminders (${vehicle.vehicleNumber})",
+                color = DeepBurgundyPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Set YYYY-MM-DD dates for automatic phone alerts 7 days before expiry.",
+                    fontSize = 12.sp,
+                    color = TextSecondary
+                )
+                OutlinedTextField(
+                    value = insuranceDate,
+                    onValueChange = { insuranceDate = it.take(10); formError = null },
+                    label = { Text("Insurance Expiry (YYYY-MM-DD)") },
+                    placeholder = { Text("2026-12-31") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = pucDate,
+                    onValueChange = { pucDate = it.take(10); formError = null },
+                    label = { Text("PUC Expiry (YYYY-MM-DD)") },
+                    placeholder = { Text("2026-12-20") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = nextServiceDate,
+                    onValueChange = { nextServiceDate = it.take(10); formError = null },
+                    label = { Text("Next Service Due (YYYY-MM-DD)") },
+                    placeholder = { Text("2027-03-15") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (formError != null) {
+                    Text(formError ?: "", color = StatusErrorRed, fontSize = 12.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (!isValidDateOrEmpty(insuranceDate) ||
+                        !isValidDateOrEmpty(pucDate) ||
+                        !isValidDateOrEmpty(nextServiceDate)
+                    ) {
+                        formError = "Please use YYYY-MM-DD format (e.g. 2026-12-31)"
+                        return@Button
+                    }
+                    onSave(
+                        insuranceDate.trim().ifBlank { null },
+                        pucDate.trim().ifBlank { null },
+                        nextServiceDate.trim().ifBlank { null }
+                    )
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundyPrimary)
+            ) {
+                Text("Save Reminders")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        containerColor = WarmCreamSurface
+    )
 }
 
 @Composable

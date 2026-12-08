@@ -13,8 +13,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.scet.garagex_application.MainActivity
 import com.scet.garagex_application.R
+import com.scet.garagex_application.data.local.OfflineCache
 import com.scet.garagex_application.data.local.TokenManager
 import com.scet.garagex_application.data.remote.RetrofitClient
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 object GarejXNotificationHelper {
 
@@ -99,6 +104,7 @@ object GarejXNotificationHelper {
         if (token.isNullOrBlank()) return 0
 
         val notificationsAllowed = tokenManager.getNotificationsEnabledSync()
+        checkLocalVehicleReminders(appCtx, tokenManager, notificationsAllowed)
 
         return try {
             val res = RetrofitClient.getApiService(appCtx).getPendingNotifications(markDelivered = true)
@@ -125,6 +131,51 @@ object GarejXNotificationHelper {
             }
         } catch (_: Exception) {
             0
+        }
+    }
+
+    private suspend fun checkLocalVehicleReminders(
+        context: Context,
+        tokenManager: TokenManager,
+        allowed: Boolean
+    ) {
+        if (!allowed || !hasNotificationPermission(context)) return
+        val ist = TimeZone.getTimeZone("Asia/Kolkata")
+        val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = ist }
+        val todayStr = dayFmt.format(Date())
+        if (tokenManager.getLastReminderDay() == todayStr) return
+
+        val vehicles = OfflineCache.loadVehicles(context)
+        if (vehicles.isEmpty()) return
+
+        val nowMs = System.currentTimeMillis()
+        val sevenDaysMs = 7L * 24 * 60 * 60 * 1000
+        var notifiedAny = false
+
+        for (v in vehicles) {
+            val reminders = listOf(
+                "Insurance" to v.insuranceExpiryDate,
+                "PUC" to v.pucExpiryDate,
+                "Next Service" to v.nextServiceDate
+            )
+            for ((label, iso) in reminders) {
+                if (iso.isNullOrBlank()) continue
+                val dateStr = iso.take(10)
+                val targetMs = runCatching { dayFmt.parse(dateStr)?.time }.getOrNull() ?: continue
+                if (targetMs <= nowMs + sevenDaysMs) {
+                    val statusWord = if (targetMs < nowMs) "expired/overdue ($dateStr)" else "due on $dateStr"
+                    showSystemNotification(
+                        context = context,
+                        title = "${v.vehicleNumber}: $label Reminder",
+                        message = "Your ${v.brand} ${v.model} $label is $statusWord.",
+                        notificationId = "${v.getEffectiveId()}_$label".hashCode()
+                    )
+                    notifiedAny = true
+                }
+            }
+        }
+        if (notifiedAny) {
+            tokenManager.setLastReminderDay(todayStr)
         }
     }
 }

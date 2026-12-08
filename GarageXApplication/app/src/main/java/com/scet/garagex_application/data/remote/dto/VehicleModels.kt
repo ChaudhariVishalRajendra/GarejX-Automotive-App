@@ -56,6 +56,15 @@ data class VehicleDto(
     @SerializedName("kilometers")
     val kilometers: Int?,
 
+    @SerializedName("insuranceExpiryDate")
+    val insuranceExpiryDate: String? = null,
+
+    @SerializedName("pucExpiryDate")
+    val pucExpiryDate: String? = null,
+
+    @SerializedName("nextServiceDate")
+    val nextServiceDate: String? = null,
+
     @SerializedName("createdAt")
     val createdAt: String?
 ) {
@@ -71,6 +80,17 @@ data class VehiclesResponse(
 
     @SerializedName("vehicles")
     val vehicles: List<VehicleDto>
+)
+
+data class UpdateVehicleRemindersRequest(
+    @SerializedName("insuranceExpiryDate")
+    val insuranceExpiryDate: String? = null,
+
+    @SerializedName("pucExpiryDate")
+    val pucExpiryDate: String? = null,
+
+    @SerializedName("nextServiceDate")
+    val nextServiceDate: String? = null
 )
 
 data class VehicleResponse(

@@ -20,6 +20,8 @@ class TokenManager(private val context: Context) {
         val KEY_USER_NAME = stringPreferencesKey("user_name")
         val KEY_SERVER_URL = stringPreferencesKey("custom_server_url")
         val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val KEY_DARK_MODE = booleanPreferencesKey("dark_mode_enabled")
+        val KEY_LAST_REMINDER_DAY = stringPreferencesKey("last_reminder_day")
 
         const val DEFAULT_BASE_URL = "https://garejx-automotive-app.onrender.com/api/"
 
@@ -87,6 +89,28 @@ class TokenManager(private val context: Context) {
     suspend fun setNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { preferences ->
             preferences[KEY_NOTIFICATIONS_ENABLED] = enabled
+        }
+    }
+
+    fun isDarkMode(): Flow<Boolean> {
+        return context.dataStore.data.map { preferences ->
+            preferences[KEY_DARK_MODE] ?: false
+        }
+    }
+
+    suspend fun setDarkMode(enabled: Boolean) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_DARK_MODE] = enabled
+        }
+    }
+
+    suspend fun getLastReminderDay(): String? {
+        return context.dataStore.data.map { it[KEY_LAST_REMINDER_DAY] }.first()
+    }
+
+    suspend fun setLastReminderDay(day: String) {
+        context.dataStore.edit { preferences ->
+            preferences[KEY_LAST_REMINDER_DAY] = day
         }
     }
 

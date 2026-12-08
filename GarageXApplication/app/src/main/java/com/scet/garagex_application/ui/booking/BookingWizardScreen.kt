@@ -69,10 +69,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scet.garagex_application.data.remote.dto.ServiceDto
+import com.scet.garagex_application.data.remote.dto.TimeSlotDto
 import com.scet.garagex_application.data.remote.dto.VehicleDto
 import com.scet.garagex_application.ui.components.LicensePlateBadge
 import com.scet.garagex_application.ui.theme.DeepBurgundy
 import com.scet.garagex_application.ui.theme.MutedSageGrey
+import com.scet.garagex_application.ui.theme.StatusCompleted
 import com.scet.garagex_application.ui.theme.WarmCreamBeige
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -243,16 +245,25 @@ fun BookingWizardScreen(
 
                     3 -> Step3SelectDate(
                         formattedDate = uiState.formattedDate,
-                        onOpenDatePicker = { showDatePicker = true }
+                        selectedTimeSlot = uiState.selectedTimeSlot,
+                        availableSlots = uiState.availableSlots,
+                        onOpenDatePicker = { showDatePicker = true },
+                        onSelectTimeSlot = { viewModel.selectTimeSlot(it) }
                     )
 
                     4 -> Step4ConfirmBooking(
                         vehicle = uiState.selectedVehicle,
                         service = uiState.selectedService,
                         date = uiState.formattedDate,
+                        timeSlot = uiState.selectedTimeSlot,
                         problemDescription = uiState.problemDescription,
+                        couponInput = uiState.couponInput,
+                        couponDiscount = uiState.couponDiscount,
+                        couponFeedback = uiState.couponFeedback,
                         isSubmitting = uiState.isSubmitting,
                         onProblemChange = { viewModel.onProblemDescriptionChange(it) },
+                        onCouponInputChange = { viewModel.onCouponInputChange(it) },
+                        onApplyCoupon = { viewModel.applyCoupon(context) },
                         onPayOnline = {
                             val act = context.findActivity()
                             if (act != null) viewModel.submitPaidBookingWithRazorpay(act)
@@ -546,27 +557,40 @@ fun Step2SelectService(
 @Composable
 fun Step3SelectDate(
     formattedDate: String,
-    onOpenDatePicker: () -> Unit
+    selectedTimeSlot: String = "09:00 AM - 11:00 AM",
+    availableSlots: List<TimeSlotDto> = emptyList(),
+    onOpenDatePicker: () -> Unit,
+    onSelectTimeSlot: (String) -> Unit = {}
 ) {
+    val defaultSlots = remember(availableSlots) {
+        if (availableSlots.isNotEmpty()) availableSlots
+        else listOf(
+            TimeSlotDto("09:00 AM - 11:00 AM", 0, 4, 4, true),
+            TimeSlotDto("11:00 AM - 01:00 PM", 0, 4, 4, true),
+            TimeSlotDto("02:00 PM - 04:00 PM", 0, 4, 4, true),
+            TimeSlotDto("04:00 PM - 06:00 PM", 0, 4, 4, true)
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Step 3: Choose Service Date",
+            text = "Step 3: Choose Date & Time Slot",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = DeepBurgundy
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Pick when you want to drop off your vehicle at the workshop.",
+            text = "Pick your preferred workshop drop-off date and bay slot.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         OutlinedCard(
             modifier = Modifier
@@ -578,7 +602,7 @@ fun Step3SelectDate(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -601,8 +625,55 @@ fun Step3SelectDate(
                     imageVector = Icons.Default.CalendarToday,
                     contentDescription = "Pick Date",
                     tint = DeepBurgundy,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(30.dp)
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = "Select Workshop Bay Slot",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = DeepBurgundy,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            defaultSlots.forEach { slotDto ->
+                val isSelected = selectedTimeSlot == slotDto.slot
+                OutlinedCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = slotDto.isAvailable) { onSelectTimeSlot(slotDto.slot) },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        width = if (isSelected) 2.dp else 1.dp,
+                        color = if (isSelected) DeepBurgundy else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = slotDto.slot,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (slotDto.isAvailable) DeepBurgundy else MutedSageGrey
+                        )
+                        Text(
+                            text = if (slotDto.isAvailable) "${slotDto.remaining} bays left" else "Full",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (slotDto.isAvailable) StatusCompleted else MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
         }
     }
@@ -613,9 +684,15 @@ fun Step4ConfirmBooking(
     vehicle: VehicleDto?,
     service: ServiceDto?,
     date: String,
+    timeSlot: String = "09:00 AM - 11:00 AM",
     problemDescription: String,
+    couponInput: String = "",
+    couponDiscount: Double = 0.0,
+    couponFeedback: String? = null,
     isSubmitting: Boolean = false,
     onProblemChange: (String) -> Unit,
+    onCouponInputChange: (String) -> Unit = {},
+    onApplyCoupon: () -> Unit = {},
     onPayOnline: () -> Unit = {},
     onPayWithWallet: () -> Unit = {}
 ) {
@@ -691,7 +768,23 @@ fun Step4ConfirmBooking(
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Time Slot:", color = MutedSageGrey)
+                        Text(
+                            text = timeSlot,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepBurgundy
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(12.dp))
+                    val basePrice = service?.price ?: 0.0
+                    val finalEst = (basePrice - couponDiscount).coerceAtLeast(1.0)
                     Surface(
                         color = DeepBurgundy.copy(alpha = 0.1f),
                         shape = RoundedCornerShape(8.dp),
@@ -702,18 +795,76 @@ fun Step4ConfirmBooking(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Column {
+                                Text(
+                                    text = "Estimated Cost",
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepBurgundy
+                                )
+                                if (couponDiscount > 0) {
+                                    Text(
+                                        text = "Coupon Saved: -₹${couponDiscount.toInt()}",
+                                        fontSize = 11.sp,
+                                        color = StatusCompleted,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
                             Text(
-                                text = "Estimated Cost",
-                                fontWeight = FontWeight.Bold,
-                                color = DeepBurgundy
-                            )
-                            Text(
-                                text = "₹${service?.price?.toInt() ?: 0}",
+                                text = "₹${finalEst.toInt()}",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = DeepBurgundy
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("Have a Promo Code?", fontWeight = FontWeight.Bold, color = DeepBurgundy, fontSize = 13.sp)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = couponInput,
+                            onValueChange = onCouponInputChange,
+                            placeholder = { Text("WELCOME200 / MONSOON15", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = TextPrimary,
+                                unfocusedTextColor = TextPrimary,
+                                focusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.White,
+                                focusedBorderColor = DeepBurgundy
+                            )
+                        )
+                        Button(
+                            onClick = onApplyCoupon,
+                            colors = ButtonDefaults.buttonColors(containerColor = DeepBurgundy)
+                        ) {
+                            Text("Apply", fontSize = 12.sp, color = WarmCreamBeige)
+                        }
+                    }
+                    if (!couponFeedback.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = couponFeedback,
+                            fontSize = 12.sp,
+                            color = if (couponDiscount > 0) StatusCompleted else MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }

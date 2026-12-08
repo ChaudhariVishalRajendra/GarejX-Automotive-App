@@ -23,7 +23,10 @@ const vehicleSchema = new mongoose.Schema(
         message: "Manufacturing year must be between 1980 and next year"
       }
     },
-    kilometers: { type: Number, default: 0, min: 0, max: 2000000 }
+    kilometers: { type: Number, default: 0, min: 0, max: 2000000 },
+    insuranceExpiryDate: { type: Date, default: null },
+    pucExpiryDate: { type: Date, default: null },
+    nextServiceDate: { type: Date, default: null }
   },
   { timestamps: true }
 );

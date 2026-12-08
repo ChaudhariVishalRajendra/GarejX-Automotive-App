@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.scet.garagex_application.data.local.OfflineCache
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.BillDto
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
@@ -41,12 +42,28 @@ class BillsViewModel : ViewModel() {
                 val api = RetrofitClient.getApiService(context)
                 val response = api.getBills()
                 if (response.isSuccessful && response.body() != null) {
-                    _uiState.update { it.copy(isLoading = false, bills = response.body()!!.bills) }
+                    val list = response.body()!!.bills
+                    OfflineCache.saveBills(context, list)
+                    _uiState.update { it.copy(isLoading = false, bills = list) }
                 } else {
-                    _uiState.update { it.copy(isLoading = false, errorMessage = "Failed to load invoices") }
+                    val cached = OfflineCache.loadBills(context)
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            bills = cached,
+                            errorMessage = if (cached.isEmpty()) "Failed to load invoices" else null
+                        )
+                    }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.localizedMessage ?: "Could not connect to server") }
+                val cached = OfflineCache.loadBills(context)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        bills = cached,
+                        errorMessage = if (cached.isEmpty()) "Could not connect to server" else null
+                    )
+                }
             }
         }
     }

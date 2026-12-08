@@ -4,6 +4,7 @@ const Vehicle = require("../models/Vehicle");
 const Service = require("../models/Service");
 const User = require("../models/User");
 const Bill = require("../models/Bill");
+const { calculateCouponDiscount } = require("./couponController");
 const {
   isValidObjectId,
   isStartOfTodayOrLater,
@@ -21,13 +22,61 @@ const populate = [
   { path: "mechanic", select: "name email phone" }
 ];
 
-const ALLOWED_STATUSES = ["PENDING", "CONFIRMED", "ASSIGNED", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"];
-const TERMINAL_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
-const ASSIGN_BLOCKED_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+const TIME_SLOTS = [
+  "09:00 AM - 11:00 AM",
+  "11:00 AM - 01:00 PM",
+  "02:00 PM - 04:00 PM",
+  "04:00 PM - 06:00 PM"
+];
+const MAX_BAYS_PER_SLOT = 4;
+const ALLOWED_INSPECTION_STATUSES = ["GOOD", "FAIR", "NEEDS_ATTENTION"];
+
+const ALLOWED_STATUSES = ["PENDING", "CONFIRMED", "ASSIGNED", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "HANDED_OVER", "CANCELLED", "REJECTED"];
+const TERMINAL_STATUSES = ["COMPLETED", "HANDED_OVER", "CANCELLED", "REJECTED"];
+const IMMUTABLE_STATUSES = ["HANDED_OVER", "CANCELLED", "REJECTED"];
+const ASSIGN_BLOCKED_STATUSES = ["ACCEPTED", "IN_PROGRESS", "COMPLETED", "HANDED_OVER", "CANCELLED"];
+
+async function getAvailableSlots(req, res) {
+  try {
+    const dateParam = req.query.date || new Date().toISOString();
+    const bounds = getIstDayBounds(dateParam);
+    if (!bounds) {
+      return res.status(400).json({ success: false, message: "Invalid date parameter" });
+    }
+
+    const bookings = await Appointment.find({
+      appointmentDate: { $gte: bounds.start, $lte: bounds.end },
+      status: { $nin: TERMINAL_STATUSES }
+    }).select("timeSlot");
+
+    const counts = {};
+    for (const s of TIME_SLOTS) counts[s] = 0;
+    for (const b of bookings) {
+      const slot = TIME_SLOTS.includes(b.timeSlot) ? b.timeSlot : TIME_SLOTS[0];
+      counts[slot] = (counts[slot] || 0) + 1;
+    }
+
+    const slots = TIME_SLOTS.map((slot) => {
+      const booked = counts[slot] || 0;
+      const remaining = Math.max(0, MAX_BAYS_PER_SLOT - booked);
+      return {
+        slot,
+        booked,
+        capacity: MAX_BAYS_PER_SLOT,
+        remaining,
+        isAvailable: remaining > 0
+      };
+    });
+
+    res.json({ success: true, date: bounds.dayKey, slots });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
 
 async function createAppointment(req, res) {
   try {
-    const { vehicle, service, appointmentDate, problemDescription } = req.body;
+    const { vehicle, service, appointmentDate, problemDescription, timeSlot, couponCode } = req.body;
 
     if (!vehicle || !service || !appointmentDate) {
       return res.status(400).json({ success: false, message: "vehicle, service and appointmentDate are required" });
@@ -74,13 +123,43 @@ async function createAppointment(req, res) {
       });
     }
 
+    const resolvedSlot = timeSlot ? String(timeSlot).trim() : TIME_SLOTS[0];
+    if (!TIME_SLOTS.includes(resolvedSlot)) {
+      return res.status(400).json({ success: false, message: "Invalid timeSlot selected" });
+    }
+    const slotCount = await Appointment.countDocuments({
+      appointmentDate: { $gte: bounds.start, $lte: bounds.end },
+      timeSlot: resolvedSlot,
+      status: { $nin: TERMINAL_STATUSES }
+    });
+    if (slotCount >= MAX_BAYS_PER_SLOT) {
+      return res.status(409).json({
+        success: false,
+        message: `Selected time slot (${resolvedSlot}) is full on ${bounds.dayKey}. Please choose another slot.`
+      });
+    }
+
+    let discountAmount = 0;
+    let appliedCouponCode = "";
+    if (typeof couponCode === "string" && couponCode.trim()) {
+      const couponResult = await calculateCouponDiscount(couponCode, serviceData.price);
+      if (!couponResult.valid) {
+        return res.status(400).json({ success: false, message: couponResult.message });
+      }
+      discountAmount = couponResult.discount;
+      appliedCouponCode = couponResult.coupon.code;
+    }
+
     const appointment = await Appointment.create({
       customer: req.user._id,
       vehicle,
       service,
       appointmentDate: parsedDate,
+      timeSlot: resolvedSlot,
       problemDescription: problemDescription ? problemDescription.trim() : "",
-      estimatedCost: serviceData.price
+      estimatedCost: Math.max(1, serviceData.price - discountAmount),
+      discountAmount,
+      couponCode: appliedCouponCode
     });
 
     await appointment.populate(populate);
@@ -126,8 +205,11 @@ async function updateAppointment(req, res) {
   const appointment = await Appointment.findById(req.params.id);
   if (!appointment) return res.status(404).json({ success: false, message: "Appointment not found" });
 
-  if (TERMINAL_STATUSES.includes(appointment.status)) {
+  if (IMMUTABLE_STATUSES.includes(appointment.status)) {
     return res.status(400).json({ success: false, message: `Cannot modify an appointment that is already ${appointment.status}` });
+  }
+  if (appointment.status === "COMPLETED" && req.body.status !== "HANDED_OVER") {
+    return res.status(400).json({ success: false, message: "Completed booking can only be marked as HANDED_OVER" });
   }
 
   let allowedFields = [];
@@ -152,10 +234,10 @@ async function updateAppointment(req, res) {
     if (appointment.mechanic?.toString() !== req.user._id.toString()) {
       return res.status(403).json({ success: false, message: "Access denied" });
     }
-    if (req.body.status && !["ACCEPTED", "REJECTED", "IN_PROGRESS", "COMPLETED"].includes(req.body.status)) {
+    if (req.body.status && !["ACCEPTED", "REJECTED", "IN_PROGRESS", "COMPLETED", "HANDED_OVER"].includes(req.body.status)) {
       return res.status(403).json({
         success: false,
-        message: "Mechanic can only update status to ACCEPTED, REJECTED, IN_PROGRESS, or COMPLETED"
+        message: "Mechanic can only update status to ACCEPTED, REJECTED, IN_PROGRESS, COMPLETED, or HANDED_OVER"
       });
     }
     if (req.body.status === "ACCEPTED" && appointment.status !== "ASSIGNED") {
@@ -180,8 +262,14 @@ async function updateAppointment(req, res) {
     if (req.body.status === "COMPLETED" && appointment.status !== "IN_PROGRESS") {
       return res.status(400).json({ success: false, message: "Job must be IN_PROGRESS before completing" });
     }
+    if (req.body.status === "HANDED_OVER" && appointment.status !== "COMPLETED") {
+      return res.status(400).json({ success: false, message: "Car can only be handed over after repairs are COMPLETED" });
+    }
     allowedFields = ["status", "mechanicNotes", "finalCost"];
   } else {
+    if (req.body.status === "HANDED_OVER" && appointment.status !== "COMPLETED") {
+      return res.status(400).json({ success: false, message: "Car can only be handed over after repairs are COMPLETED" });
+    }
     allowedFields = ["appointmentDate", "problemDescription", "status", "mechanicNotes", "finalCost"];
   }
 
@@ -219,9 +307,31 @@ async function updateAppointment(req, res) {
     appointment.mechanicNotes = req.body.mechanicNotes.trim();
   }
 
+  let checklistUpdated = false;
+  if (req.body.inspectionChecklist !== undefined && (req.user.role === "MECHANIC" || req.user.role === "ADMIN")) {
+    if (!Array.isArray(req.body.inspectionChecklist)) {
+      return res.status(400).json({ success: false, message: "inspectionChecklist must be an array" });
+    }
+    const cleanedChecklist = [];
+    for (const entry of req.body.inspectionChecklist) {
+      if (!entry || typeof entry.item !== "string" || !entry.item.trim()) continue;
+      const st = ALLOWED_INSPECTION_STATUSES.includes(entry.status) ? entry.status : "GOOD";
+      cleanedChecklist.push({
+        item: entry.item.trim().slice(0, 80),
+        status: st,
+        notes: typeof entry.notes === "string" ? entry.notes.trim().slice(0, 200) : ""
+      });
+    }
+    appointment.inspectionChecklist = cleanedChecklist;
+    checklistUpdated = true;
+  }
+
   const previousStatus = appointment.status;
   if (req.body.status !== undefined && allowedFields.includes("status")) {
     appointment.status = req.body.status;
+    if (req.body.status === "HANDED_OVER" && !appointment.handedOverAt) {
+      appointment.handedOverAt = new Date();
+    }
   }
 
   await appointment.save();
@@ -235,7 +345,8 @@ async function updateAppointment(req, res) {
       ASSIGNED: `A workshop technician has been assigned for ${vehicleLabel}.`,
       ACCEPTED: `Mechanic ${appointment.mechanic?.name || ""} accepted your ${serviceLabel} booking for ${vehicleLabel}.`,
       IN_PROGRESS: `Mechanic has started working on ${vehicleLabel}.`,
-      COMPLETED: `${serviceLabel} for ${vehicleLabel} is completed! Check Bills for your invoice.`,
+      COMPLETED: `${serviceLabel} for ${vehicleLabel} is completed! Ready for pickup.`,
+      HANDED_OVER: `Your vehicle (${vehicleLabel}) has been handed over after ${serviceLabel}. Thank you for choosing GarejX!`,
       CANCELLED: `Your ${serviceLabel} booking for ${vehicleLabel} was cancelled.`,
       REJECTED: `Mechanic declined your ${serviceLabel} booking for ${vehicleLabel}${appointment.mechanicNotes ? ` (${appointment.mechanicNotes})` : ""}.`
     };
@@ -260,6 +371,14 @@ async function updateAppointment(req, res) {
         )
       );
     }
+  } else if (checklistUpdated) {
+    await createNotification({
+      userId: appointment.customer?._id || appointment.customer,
+      title: "Vehicle Inspection Report Ready",
+      message: `Mechanic uploaded the digital health inspection checklist for ${appointment.vehicle?.vehicleNumber || "your car"}.`,
+      type: "BOOKING",
+      referenceId: appointment._id
+    });
   }
 
   res.json({ success: true, message: "Appointment updated", appointment });
@@ -373,12 +492,55 @@ async function deleteAppointment(req, res) {
   res.json({ success: true, message: "Appointment deleted permanently" });
 }
 
+async function submitReview(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid appointment ID" });
+    }
+    const appointment = await Appointment.findById(req.params.id).populate(populate);
+    if (!appointment) {
+      return res.status(404).json({ success: false, message: "Appointment not found" });
+    }
+    if (appointment.customer._id.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "You can only review your own booking" });
+    }
+    if (!["COMPLETED", "HANDED_OVER"].includes(appointment.status)) {
+      return res.status(400).json({ success: false, message: "You can rate a service only after repairs are completed" });
+    }
+    const parsedRating = toFiniteNumber(req.body.rating);
+    if (!Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+      return res.status(400).json({ success: false, message: "Rating must be an integer between 1 and 5" });
+    }
+    const comment = typeof req.body.reviewComment === "string" ? req.body.reviewComment.trim().slice(0, 500) : "";
+    appointment.rating = parsedRating;
+    appointment.reviewComment = comment;
+    appointment.reviewedAt = new Date();
+    await appointment.save();
+
+    if (appointment.mechanic?._id) {
+      await createNotification({
+        userId: appointment.mechanic._id,
+        title: `New ${parsedRating}★ Service Review`,
+        message: `${req.user.name || "Customer"} rated your work ${parsedRating}/5${comment ? `: "${comment}"` : "."}`,
+        type: "JOB",
+        referenceId: appointment._id
+      });
+    }
+
+    res.json({ success: true, message: "Thank you for your review!", appointment });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
+
 module.exports = {
+  getAvailableSlots,
   createAppointment,
   getAppointments,
   getAppointment,
   updateAppointment,
   assignMechanic,
   cancelAppointment,
-  deleteAppointment
+  deleteAppointment,
+  submitReview
 };

@@ -38,6 +38,7 @@ data class RegisterUiState(
     val phone: String = "",
     val password: String = "",
     val confirmPassword: String = "",
+    val referralCode: String = "",
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
@@ -57,6 +58,7 @@ class RegisterViewModel(application: Application) : AndroidViewModel(application
     }
     fun onPasswordChange(v: String) { _uiState.value = _uiState.value.copy(password = v, errorMessage = null) }
     fun onConfirmPasswordChange(v: String) { _uiState.value = _uiState.value.copy(confirmPassword = v, errorMessage = null) }
+    fun onReferralCodeChange(v: String) { _uiState.value = _uiState.value.copy(referralCode = v.uppercase().take(20), errorMessage = null) }
 
     fun register(onSuccess: () -> Unit) {
         val s = _uiState.value
@@ -92,7 +94,8 @@ class RegisterViewModel(application: Application) : AndroidViewModel(application
                     name = cleanName,
                     email = cleanEmail,
                     phone = cleanPhone,
-                    password = s.password
+                    password = s.password,
+                    referralCode = s.referralCode.trim().ifBlank { null }
                 )
                 val res = apiService.register(req)
                 if (res.isSuccessful && res.body()?.token != null) {
@@ -268,6 +271,20 @@ fun RegisterScreen(
                             leadingIcon = { Icon(Icons.Default.Lock, "Confirm Password", tint = DeepBurgundyPrimary) },
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = uiState.referralCode,
+                            onValueChange = { viewModel.onReferralCodeChange(it) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Referral Code (Optional)") },
+                            placeholder = { Text("e.g. GX-12345") },
+                            leadingIcon = { Icon(Icons.Default.Person, "Referral", tint = DeepBurgundyPrimary) },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             colors = fieldColors

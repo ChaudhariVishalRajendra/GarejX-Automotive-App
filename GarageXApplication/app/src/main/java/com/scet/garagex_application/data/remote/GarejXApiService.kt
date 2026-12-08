@@ -33,7 +33,15 @@ import com.scet.garagex_application.data.remote.dto.SosResponse
 import com.scet.garagex_application.data.remote.dto.ApplyPartnerRequest
 import com.scet.garagex_application.data.remote.dto.NotificationsResponse
 import com.scet.garagex_application.data.remote.dto.PartnerResponse
+import com.scet.garagex_application.data.remote.dto.SlotsResponse
+import com.scet.garagex_application.data.remote.dto.StoreOrdersResponse
+import com.scet.garagex_application.data.remote.dto.SubmitReviewRequest
 import com.scet.garagex_application.data.remote.dto.UpdateActiveVehicleRequest
+import com.scet.garagex_application.data.remote.dto.UpdateVehicleRemindersRequest
+import com.scet.garagex_application.data.remote.dto.ValidateCouponResponse
+import com.scet.garagex_application.data.remote.dto.MessagesResponse
+import com.scet.garagex_application.data.remote.dto.SendMessageRequest
+import com.scet.garagex_application.data.remote.dto.SendMessageResponse
 import com.scet.garagex_application.data.remote.dto.PaymentConfigResponse
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderResponse
@@ -73,6 +81,12 @@ interface GarejXApiService {
         @Body request: CreateVehicleRequest
     ): Response<VehicleResponse>
 
+    @PUT("vehicles/{id}")
+    suspend fun updateVehicleReminders(
+        @Path("id") id: String,
+        @Body request: UpdateVehicleRemindersRequest
+    ): Response<VehicleResponse>
+
     @DELETE("vehicles/{id}")
     suspend fun deleteVehicle(
         @Path("id") id: String
@@ -88,6 +102,11 @@ interface GarejXApiService {
 
     @GET("appointments")
     suspend fun getAppointments(): Response<AppointmentsResponse>
+
+    @GET("appointments/slots")
+    suspend fun getAvailableSlots(
+        @Query("date") date: String
+    ): Response<SlotsResponse>
 
     @POST("appointments")
     suspend fun createAppointment(
@@ -108,6 +127,12 @@ interface GarejXApiService {
     @PATCH("appointments/{id}/cancel")
     suspend fun cancelAppointment(
         @Path("id") id: String
+    ): Response<AppointmentResponse>
+
+    @POST("appointments/{id}/review")
+    suspend fun submitAppointmentReview(
+        @Path("id") id: String,
+        @Body request: SubmitReviewRequest
     ): Response<AppointmentResponse>
 
     @GET("bills")
@@ -208,4 +233,24 @@ interface GarejXApiService {
 
     @PATCH("notifications/read-all")
     suspend fun markAllNotificationsRead(): Response<NotificationsResponse>
+
+    @GET("coupons/validate")
+    suspend fun validateCoupon(
+        @Query("code") code: String,
+        @Query("amount") amount: Double
+    ): Response<ValidateCouponResponse>
+
+    @GET("payments/store-orders")
+    suspend fun getStoreOrders(): Response<StoreOrdersResponse>
+
+    @GET("messages/{appointmentId}")
+    suspend fun getBookingMessages(
+        @Path("appointmentId") appointmentId: String
+    ): Response<MessagesResponse>
+
+    @POST("messages/{appointmentId}")
+    suspend fun sendBookingMessage(
+        @Path("appointmentId") appointmentId: String,
+        @Body request: SendMessageRequest
+    ): Response<SendMessageResponse>
 }

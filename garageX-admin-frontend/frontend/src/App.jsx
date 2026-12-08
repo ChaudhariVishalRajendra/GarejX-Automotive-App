@@ -1,6 +1,6 @@
 import React, { Component, useEffect, useState } from "react";
 import api from "./api";
-import { LayoutDashboard, Users, UserCog, Car, CalendarDays, Wrench, Receipt, Settings, LogOut, Menu, Bell, ChevronRight, KeyRound, X } from "lucide-react";
+import { LayoutDashboard, Users, UserCog, Car, CalendarDays, Wrench, Receipt, Settings, LogOut, Menu, Bell, ChevronRight, KeyRound, X, Tag, PackageCheck } from "lucide-react";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import UsersPage from "./pages/UsersPage";
@@ -10,6 +10,8 @@ import ServicesPage from "./pages/ServicesPage";
 import AppointmentsPage from "./pages/AppointmentsPage";
 import BillsPage from "./pages/BillsPage";
 import GaragePage from "./pages/GaragePage";
+import CouponsPage from "./pages/CouponsPage";
+import StoreOrdersPage from "./pages/StoreOrdersPage";
 
 const nav = [
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -19,6 +21,8 @@ const nav = [
   { key: "services", label: "Services", icon: Wrench },
   { key: "appointments", label: "Appointments", icon: CalendarDays },
   { key: "bills", label: "Bills & Payments", icon: Receipt },
+  { key: "coupons", label: "Coupons & Offers", icon: Tag },
+  { key: "store_orders", label: "GoStore & SOS", icon: PackageCheck },
   { key: "garage", label: "Garage Settings", icon: Settings },
 ];
 
@@ -94,7 +98,7 @@ export default function App() {
   if (!ready) return <div className="loading"><div className="spinner"/>Loading GarejX…</div>;
   if (!user) return <Login onLogin={u => { setUser(u); setPage("dashboard"); }} />;
 
-  const Page = { dashboard: Dashboard, users: UsersPage, mechanics: MechanicsPage, vehicles: VehiclesPage, services: ServicesPage, appointments: AppointmentsPage, bills: BillsPage, garage: GaragePage }[page] || Dashboard;
+  const Page = { dashboard: Dashboard, users: UsersPage, mechanics: MechanicsPage, vehicles: VehiclesPage, services: ServicesPage, appointments: AppointmentsPage, bills: BillsPage, coupons: CouponsPage, store_orders: StoreOrdersPage, garage: GaragePage }[page] || Dashboard;
   const initials = (user.name || "A").slice(0, 1).toUpperCase();
 
   return <div className="app-shell">

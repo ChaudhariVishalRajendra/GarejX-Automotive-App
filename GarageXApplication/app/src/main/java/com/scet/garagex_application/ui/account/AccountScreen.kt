@@ -51,6 +51,7 @@ import org.json.JSONObject
 @Composable
 fun AccountScreen(
     onNavigateToOrders: () -> Unit,
+    onNavigateToBills: () -> Unit = {},
     onNavigateToVehicles: () -> Unit,
     onNavigateToHelp: () -> Unit,
     onLogout: () -> Unit
@@ -64,6 +65,7 @@ fun AccountScreen(
     var vehicleCount by remember { mutableIntStateOf(0) }
     var walletData by remember { mutableStateOf(WalletResponse(success = true, balance = 1500.0)) }
     val notificationsEnabled by tokenManager.isNotificationsEnabled().collectAsState(initial = true)
+    val darkModeEnabled by tokenManager.isDarkMode().collectAsState(initial = false)
     var isLoading by remember { mutableStateOf(true) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -380,6 +382,13 @@ fun AccountScreen(
                     HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
 
                     AccountListItem(
+                        icon = Icons.Default.ReceiptLong,
+                        title = "Invoices & Bills",
+                        onClick = onNavigateToBills
+                    )
+                    HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
+
+                    AccountListItem(
                         icon = Icons.Default.Handshake,
                         title = "Register as Partner",
                         onClick = { showPartnerDialog = true }
@@ -425,6 +434,43 @@ fun AccountScreen(
                                         NotificationSyncScheduler.cancel(context)
                                         Toast.makeText(context, "App notifications turned off", Toast.LENGTH_SHORT).show()
                                     }
+                                }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = DeepBurgundyPrimary
+                            )
+                        )
+                    }
+                    HorizontalDivider(color = WarmCreamSurfaceVariant, thickness = 0.5.dp)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.DarkMode,
+                                contentDescription = null,
+                                tint = DeepBurgundyPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = "Dark Mode",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = TextPrimary
+                            )
+                        }
+                        Switch(
+                            checked = darkModeEnabled,
+                            onCheckedChange = { enabled ->
+                                coroutineScope.launch {
+                                    tokenManager.setDarkMode(enabled)
                                 }
                             },
                             colors = SwitchDefaults.colors(
@@ -623,7 +669,8 @@ fun AccountScreen(
     }
 
     if (showReferSheet) {
-        val referralCode = "GX-" + (userProfile?.getEffectiveId()?.takeLast(4)?.uppercase() ?: "PRO1")
+        val referralCode = userProfile?.referralCode?.takeIf { it.isNotBlank() }
+            ?: ("GX-" + (userProfile?.getEffectiveId()?.takeLast(5)?.uppercase() ?: "PRO1"))
         ModalBottomSheet(
             onDismissRequest = { showReferSheet = false },
             containerColor = Color.White

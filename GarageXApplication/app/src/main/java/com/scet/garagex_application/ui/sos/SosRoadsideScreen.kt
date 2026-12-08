@@ -1,5 +1,15 @@
 package com.scet.garagex_application.ui.sos
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Geocoder
+import android.location.LocationManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,9 +52,56 @@ fun SosRoadsideScreen(
     var selectedIssue by remember { mutableStateOf("TOWING") }
     var userPhone by remember { mutableStateOf("9876543210") }
     var notes by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf(21.1702) }
+    var longitude by remember { mutableStateOf(72.8311) }
+    var detectedLocationLabel by remember { mutableStateOf("Detecting GPS location...") }
     var isDispatched by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    @SuppressLint("MissingPermission")
+    fun captureGpsLocation() {
+        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) {
+            detectedLocationLabel = "Location permission denied (using fallback city GPS)"
+            return
+        }
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val loc = runCatching { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()
+            ?: runCatching { lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()
+            ?: runCatching { lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER) }.getOrNull()
+        if (loc != null) {
+            latitude = loc.latitude
+            longitude = loc.longitude
+            val addr = runCatching {
+                @Suppress("DEPRECATION")
+                Geocoder(context, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)
+                    ?.firstOrNull()?.getAddressLine(0)
+            }.getOrNull()
+            detectedLocationLabel = addr ?: String.format(Locale.US, "GPS %.4f, %.4f", loc.latitude, loc.longitude)
+        } else {
+            detectedLocationLabel = String.format(Locale.US, "GPS unavailable (%.4f, %.4f)", latitude, longitude)
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        captureGpsLocation()
+    }
+
+    LaunchedEffect(Unit) {
+        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (hasFine || hasCoarse) {
+            captureGpsLocation()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            )
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -218,6 +275,55 @@ fun SosRoadsideScreen(
                 )
             )
 
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = "GPS",
+                            tint = DeepBurgundyPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = detectedLocationLabel,
+                            fontSize = 12.sp,
+                            color = TextPrimary,
+                            maxLines = 2
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            val hasPerm = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasPerm) captureGpsLocation()
+                            else locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        }
+                    ) {
+                        Text("Refresh GPS", fontSize = 11.sp, color = DeepBurgundyPrimary)
+                    }
+                }
+            }
+
             if (errorMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -265,9 +371,9 @@ fun SosRoadsideScreen(
                                 val res = RetrofitClient.apiService.createSos(
                                     CreateSosRequest(
                                         phone = cleanPhone,
-                                        latitude = 21.1702,
-                                        longitude = 72.8311,
-                                        locationName = "University Road, City",
+                                        latitude = latitude,
+                                        longitude = longitude,
+                                        locationName = detectedLocationLabel.take(180),
                                         issueType = selectedIssue,
                                         notes = notes.trim()
                                     )

@@ -24,7 +24,9 @@ const userSchema = new mongoose.Schema(
     profileImage: { type: String, default: "" },
     activeVehicle: { type: mongoose.Schema.Types.ObjectId, ref: "Vehicle", default: null },
     walletBalance: { type: Number, default: 1500, min: 0 },
-    isClubMember: { type: Boolean, default: false }
+    isClubMember: { type: Boolean, default: false },
+    referralCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }
   },
   { timestamps: true }
 );

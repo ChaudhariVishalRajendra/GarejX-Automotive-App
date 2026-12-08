@@ -21,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.PictureAsPdf
+import com.scet.garagex_application.ui.utils.InvoicePdfGenerator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -394,6 +396,23 @@ fun BillDetailScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            InvoicePdfGenerator.generateAndShareInvoice(context, bill)
+                                .onFailure {
+                                    Toast.makeText(context, "Unable to generate PDF receipt", Toast.LENGTH_SHORT).show()
+                                }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(imageVector = Icons.Default.PictureAsPdf, contentDescription = null, tint = DeepBurgundy)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Download / Share PDF Invoice", color = DeepBurgundy, fontWeight = FontWeight.Bold)
                     }
                 }
             }

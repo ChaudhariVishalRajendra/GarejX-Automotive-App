@@ -18,8 +18,17 @@ data class MechanicStats(
     @SerializedName("completed")
     val completed: Int = 0,
 
+    @SerializedName("handedOver")
+    val handedOver: Int = 0,
+
     @SerializedName("rejected")
-    val rejected: Int = 0
+    val rejected: Int = 0,
+
+    @SerializedName("averageRating")
+    val averageRating: Double = 0.0,
+
+    @SerializedName("reviewCount")
+    val reviewCount: Int = 0
 )
 
 data class MechanicDashboardResponse(

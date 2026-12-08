@@ -63,7 +63,9 @@ object RetrofitClient {
                         id = json.asString, appointmentDate = null, status = null,
                         problemDescription = null, estimatedCost = null, finalCost = null,
                         mechanicNotes = null, customer = null, vehicle = null,
-                        service = null, mechanic = null, createdAt = null
+                        service = null, mechanic = null, inspectionChecklist = null,
+                        rating = null, reviewComment = null, discountAmount = 0.0,
+                        couponCode = null, handedOverAt = null, createdAt = null
                     )
                 } else null
             })

@@ -8,6 +8,7 @@ const Service = require("../models/Service");
 const User = require("../models/User");
 const WalletTransaction = require("../models/WalletTransaction");
 const StoreOrder = require("../models/StoreOrder");
+const { calculateCouponDiscount } = require("./couponController");
 const {
   isValidObjectId,
   isStartOfTodayOrLater,
@@ -16,6 +17,13 @@ const {
   getIstDayBounds
 } = require("../utils/validators");
 const { createNotification } = require("../utils/notify");
+
+const TIME_SLOTS = [
+  "09:00 AM - 11:00 AM",
+  "11:00 AM - 01:00 PM",
+  "02:00 PM - 04:00 PM",
+  "04:00 PM - 06:00 PM"
+];
 
 const PURPOSES = ["BILL", "WALLET", "BOOKING", "GOSTORE"];
 const BOOKING_TERMINAL_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
@@ -73,7 +81,7 @@ async function getConfig(req, res) {
 
 async function createOrder(req, res) {
   try {
-    const { purpose, referenceId = "", amount, items, booking } = req.body;
+    const { purpose, referenceId = "", amount, items, booking, couponCode = "" } = req.body;
     if (!PURPOSES.includes(purpose)) {
       return res.status(400).json({ success: false, message: "Invalid payment purpose" });
     }
@@ -112,7 +120,8 @@ async function createOrder(req, res) {
         if (appt.paymentStatus === "PAID") return res.status(400).json({ success: false, message: "Booking is already paid" });
         finalAmount = appt.estimatedCost > 0 ? appt.estimatedCost : toFiniteNumber(amount);
       } else if (booking && typeof booking === "object") {
-        const { vehicle, service, appointmentDate, problemDescription = "" } = booking;
+        const { vehicle, service, appointmentDate, problemDescription = "", timeSlot } = booking;
+        const resolvedSlot = timeSlot && TIME_SLOTS.includes(String(timeSlot).trim()) ? String(timeSlot).trim() : TIME_SLOTS[0];
         if (!isValidObjectId(vehicle) || !isValidObjectId(service)) {
           return res.status(400).json({ success: false, message: "Valid vehicle and service IDs are required" });
         }
@@ -132,11 +141,23 @@ async function createOrder(req, res) {
           });
         }
         finalAmount = svc.price;
+        let discountAmount = 0;
+        let appliedCoupon = "";
+        if (typeof couponCode === "string" && couponCode.trim()) {
+          const disc = await calculateCouponDiscount(couponCode, finalAmount);
+          if (!disc.valid) return res.status(400).json({ success: false, message: disc.message });
+          discountAmount = disc.discount;
+          appliedCoupon = disc.coupon.code;
+          finalAmount = Math.max(1, finalAmount - discountAmount);
+        }
         metadata = {
           booking: {
             vehicle,
             service,
             appointmentDate: parsedDate.toISOString(),
+            timeSlot: resolvedSlot,
+            discountAmount,
+            couponCode: appliedCoupon,
             problemDescription: typeof problemDescription === "string" ? problemDescription.trim().slice(0, 500) : ""
           }
         };
@@ -152,6 +173,11 @@ async function createOrder(req, res) {
         return res.status(400).json({ success: false, message: "Valid GoStore items with positive quantity and price are required" });
       }
       finalAmount = normalized.reduce((sum, item) => sum + item.total, 0);
+      if (typeof couponCode === "string" && couponCode.trim()) {
+        const disc = await calculateCouponDiscount(couponCode, finalAmount);
+        if (!disc.valid) return res.status(400).json({ success: false, message: disc.message });
+        finalAmount = Math.max(1, finalAmount - disc.discount);
+      }
       metadata = { items: normalized };
     }
 
@@ -257,9 +283,12 @@ async function applyFulfillment({ payment, userId, provider, razorpayPaymentId =
         vehicle: b.vehicle,
         service: b.service,
         appointmentDate: new Date(b.appointmentDate),
+        timeSlot: b.timeSlot || TIME_SLOTS[0],
         problemDescription: b.problemDescription || "",
         status: "CONFIRMED",
         estimatedCost: payment.amount,
+        discountAmount: b.discountAmount || 0,
+        couponCode: b.couponCode || "",
         paymentStatus: "PAID",
         paidAmount: payment.amount,
         paymentId: razorpayPaymentId || payment._id.toString()
@@ -365,7 +394,7 @@ async function verifyPayment(req, res) {
 
 async function payWithWallet(req, res) {
   try {
-    const { purpose, referenceId = "", items, booking } = req.body;
+    const { purpose, referenceId = "", items, booking, couponCode = "" } = req.body;
     if (!["BILL", "BOOKING", "GOSTORE"].includes(purpose)) {
       return res.status(400).json({ success: false, message: "Wallet payment is supported for BILL, BOOKING, and GOSTORE" });
     }
@@ -384,7 +413,8 @@ async function payWithWallet(req, res) {
       if (!booking || typeof booking !== "object") {
         return res.status(400).json({ success: false, message: "Booking details required" });
       }
-      const { vehicle, service, appointmentDate, problemDescription = "" } = booking;
+      const { vehicle, service, appointmentDate, problemDescription = "", timeSlot } = booking;
+      const resolvedSlot = timeSlot && TIME_SLOTS.includes(String(timeSlot).trim()) ? String(timeSlot).trim() : TIME_SLOTS[0];
       if (!isValidObjectId(vehicle) || !isValidObjectId(service)) {
         return res.status(400).json({ success: false, message: "Valid vehicle and service IDs required" });
       }
@@ -404,11 +434,23 @@ async function payWithWallet(req, res) {
         });
       }
       finalAmount = svc.price;
+      let discountAmount = 0;
+      let appliedCoupon = "";
+      if (typeof couponCode === "string" && couponCode.trim()) {
+        const disc = await calculateCouponDiscount(couponCode, finalAmount);
+        if (!disc.valid) return res.status(400).json({ success: false, message: disc.message });
+        discountAmount = disc.discount;
+        appliedCoupon = disc.coupon.code;
+        finalAmount = Math.max(1, finalAmount - discountAmount);
+      }
       metadata = {
         booking: {
           vehicle,
           service,
           appointmentDate: parsedDate.toISOString(),
+          timeSlot: resolvedSlot,
+          discountAmount,
+          couponCode: appliedCoupon,
           problemDescription: typeof problemDescription === "string" ? problemDescription.trim().slice(0, 500) : ""
         }
       };
@@ -416,6 +458,11 @@ async function payWithWallet(req, res) {
       const normalized = normalizeStoreItems(items);
       if (!normalized) return res.status(400).json({ success: false, message: "Valid store items required" });
       finalAmount = normalized.reduce((sum, item) => sum + item.total, 0);
+      if (typeof couponCode === "string" && couponCode.trim()) {
+        const disc = await calculateCouponDiscount(couponCode, finalAmount);
+        if (!disc.valid) return res.status(400).json({ success: false, message: disc.message });
+        finalAmount = Math.max(1, finalAmount - disc.discount);
+      }
       metadata = { items: normalized };
     }
 
@@ -474,4 +521,53 @@ async function getStoreOrders(req, res) {
   }
 }
 
-module.exports = { getConfig, createOrder, verifyPayment, payWithWallet, getStoreOrders };
+async function getAllStoreOrders(req, res) {
+  try {
+    const orders = await StoreOrder.find()
+      .populate("user", "name email phone")
+      .sort({ createdAt: -1 });
+    res.json({ success: true, count: orders.length, orders });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+async function updateStoreOrderStatus(req, res) {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid order ID" });
+    }
+    const { status } = req.body;
+    if (!["PLACED", "SHIPPED", "DELIVERED", "CANCELLED"].includes(status)) {
+      return res.status(400).json({ success: false, message: "Invalid store order status" });
+    }
+    const order = await StoreOrder.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    ).populate("user", "name email phone");
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Store order not found" });
+    }
+    await createNotification({
+      userId: order.user?._id || order.user,
+      title: `GoStore Order ${status}`,
+      message: `Your GoStore accessories order (#${order._id.toString().slice(-6).toUpperCase()}) is now ${status}.`,
+      type: "PAYMENT",
+      referenceId: order._id
+    });
+    res.json({ success: true, order });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+}
+
+module.exports = {
+  getConfig,
+  createOrder,
+  verifyPayment,
+  payWithWallet,
+  getStoreOrders,
+  getAllStoreOrders,
+  updateStoreOrderStatus
+};

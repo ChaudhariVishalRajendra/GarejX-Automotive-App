@@ -3,8 +3,10 @@ package com.scet.garagex_application.ui.vehicles
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.scet.garagex_application.data.local.OfflineCache
 import com.scet.garagex_application.data.remote.RetrofitClient
 import com.scet.garagex_application.data.remote.dto.CreateVehicleRequest
+import com.scet.garagex_application.data.remote.dto.UpdateVehicleRemindersRequest
 import com.scet.garagex_application.data.remote.dto.VehicleDto
 import com.scet.garagex_application.ui.utils.FormValidators
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,22 +54,27 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
                 val response = apiService.getVehicles()
                 if (response.isSuccessful && response.body() != null) {
                     val vehiclesList = response.body()!!.vehicles
+                    OfflineCache.saveVehicles(getApplication(), vehiclesList)
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         vehicles = vehiclesList,
                         activeVehicleId = activeId ?: vehiclesList.lastOrNull()?.getEffectiveId()
                     )
                 } else {
+                    val cached = OfflineCache.loadVehicles(getApplication())
                     val message = extractErrorMessage(response.errorBody()?.string())
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = message
+                        vehicles = cached,
+                        errorMessage = if (cached.isEmpty()) message else null
                     )
                 }
             } catch (e: Exception) {
+                val cached = OfflineCache.loadVehicles(getApplication())
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = "Network error: Unable to load vehicles."
+                    vehicles = cached,
+                    errorMessage = if (cached.isEmpty()) "Network error: Unable to load vehicles." else null
                 )
             }
         }
@@ -82,6 +89,30 @@ class VehicleViewModel(application: Application) : AndroidViewModel(application)
                 _uiState.value = _uiState.value.copy(activeVehicleId = vehicleId)
             } catch (e: Exception) {
 
+            }
+        }
+    }
+
+    fun updateVehicleReminders(
+        vehicleId: String,
+        insuranceDate: String?,
+        pucDate: String?,
+        nextServiceDate: String?,
+        onDone: () -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val req = UpdateVehicleRemindersRequest(
+                    insuranceExpiryDate = insuranceDate?.takeIf { it.isNotBlank() },
+                    pucExpiryDate = pucDate?.takeIf { it.isNotBlank() },
+                    nextServiceDate = nextServiceDate?.takeIf { it.isNotBlank() }
+                )
+                val res = apiService.updateVehicleReminders(vehicleId, req)
+                if (res.isSuccessful) {
+                    loadVehicles()
+                    onDone()
+                }
+            } catch (_: Exception) {
             }
         }
     }

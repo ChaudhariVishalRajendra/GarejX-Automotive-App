@@ -10,6 +10,7 @@ import com.scet.garagex_application.data.remote.dto.BookingPaymentPayload
 import com.scet.garagex_application.data.remote.dto.CreateAppointmentRequest
 import com.scet.garagex_application.data.remote.dto.CreatePaymentOrderRequest
 import com.scet.garagex_application.data.remote.dto.ServiceDto
+import com.scet.garagex_application.data.remote.dto.TimeSlotDto
 import com.scet.garagex_application.data.remote.dto.VehicleDto
 import com.scet.garagex_application.data.remote.dto.VerifyPaymentRequest
 import com.scet.garagex_application.data.remote.dto.WalletPayRequest
@@ -34,7 +35,13 @@ data class BookingUiState(
     val selectedVehicle: VehicleDto? = null,
     val selectedService: ServiceDto? = null,
     val appointmentDateMillis: Long? = null,
+    val selectedTimeSlot: String = "09:00 AM - 11:00 AM",
+    val availableSlots: List<TimeSlotDto> = emptyList(),
     val problemDescription: String = "",
+    val couponInput: String = "",
+    val appliedCouponCode: String? = null,
+    val couponDiscount: Double = 0.0,
+    val couponFeedback: String? = null,
     val isLoadingData: Boolean = false,
     val isSubmitting: Boolean = false,
     val isBookingSuccess: Boolean = false,
@@ -134,7 +141,58 @@ class BookingViewModel : ViewModel() {
     }
 
     fun selectService(service: ServiceDto) {
-        _uiState.update { it.copy(selectedService = service, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                selectedService = service,
+                appliedCouponCode = null,
+                couponDiscount = 0.0,
+                couponFeedback = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    fun selectTimeSlot(slot: String) {
+        _uiState.update { it.copy(selectedTimeSlot = slot, errorMessage = null) }
+    }
+
+    fun onCouponInputChange(v: String) {
+        _uiState.update { it.copy(couponInput = v.uppercase().take(24), couponFeedback = null) }
+    }
+
+    fun applyCoupon(context: Context) {
+        val state = _uiState.value
+        val code = state.couponInput.trim()
+        val price = state.selectedService?.price ?: 0.0
+        if (code.isBlank()) {
+            _uiState.update { it.copy(couponFeedback = "Enter a coupon code first") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val res = RetrofitClient.getApiService(context).validateCoupon(code, price)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    val body = res.body()!!
+                    _uiState.update {
+                        it.copy(
+                            appliedCouponCode = body.code,
+                            couponDiscount = body.discount,
+                            couponFeedback = body.message ?: "Coupon applied!"
+                        )
+                    }
+                } else {
+                    val raw = res.errorBody()?.string()
+                    val msg = try {
+                        if (!raw.isNullOrBlank()) JSONObject(raw).optString("message", "Invalid coupon") else "Invalid coupon"
+                    } catch (_: Exception) { "Invalid coupon" }
+                    _uiState.update {
+                        it.copy(appliedCouponCode = null, couponDiscount = 0.0, couponFeedback = msg)
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(couponFeedback = "Unable to validate coupon") }
+            }
+        }
     }
 
     private fun hasActiveBookingForSelectedCarOnDate(state: BookingUiState, millis: Long): Boolean {
@@ -175,6 +233,29 @@ class BookingViewModel : ViewModel() {
             return
         }
         _uiState.update { it.copy(appointmentDateMillis = millis, errorMessage = null) }
+        loadTimeSlots(millis)
+    }
+
+    private fun loadTimeSlots(millis: Long) {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'10:00:00.000'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        val dateIso = sdf.format(Date(millis))
+        viewModelScope.launch {
+            runCatching {
+                val res = RetrofitClient.apiService.getAvailableSlots(dateIso)
+                if (res.isSuccessful && res.body()?.success == true) {
+                    val slots = res.body()!!.slots
+                    val firstOpen = slots.firstOrNull { it.isAvailable }?.slot ?: "09:00 AM - 11:00 AM"
+                    _uiState.update {
+                        it.copy(
+                            availableSlots = slots,
+                            selectedTimeSlot = if (slots.any { s -> s.slot == it.selectedTimeSlot && s.isAvailable }) it.selectedTimeSlot else firstOpen
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun onProblemDescriptionChange(desc: String) {
@@ -246,6 +327,8 @@ class BookingViewModel : ViewModel() {
                     vehicle = vehicleId,
                     service = serviceId,
                     appointmentDate = dateString,
+                    timeSlot = state.selectedTimeSlot,
+                    couponCode = state.appliedCouponCode,
                     problemDescription = state.problemDescription.trim().ifBlank { null }
                 )
                 val response = api.createAppointment(request)
@@ -303,6 +386,7 @@ class BookingViewModel : ViewModel() {
             vehicle = vehicleId,
             service = serviceId,
             appointmentDate = state.isoDateString,
+            timeSlot = state.selectedTimeSlot,
             problemDescription = state.problemDescription.trim().ifBlank { null }
         )
 
@@ -311,7 +395,11 @@ class BookingViewModel : ViewModel() {
             try {
                 val api = RetrofitClient.getApiService(activity)
                 val orderRes = api.createPaymentOrder(
-                    CreatePaymentOrderRequest(purpose = "BOOKING", booking = bookingPayload)
+                    CreatePaymentOrderRequest(
+                        purpose = "BOOKING",
+                        booking = bookingPayload,
+                        couponCode = state.appliedCouponCode
+                    )
                 )
                 if (orderRes.isSuccessful && orderRes.body()?.success == true) {
                     val order = orderRes.body()!!
@@ -388,6 +476,7 @@ class BookingViewModel : ViewModel() {
             vehicle = vehicleId,
             service = serviceId,
             appointmentDate = state.isoDateString,
+            timeSlot = state.selectedTimeSlot,
             problemDescription = state.problemDescription.trim().ifBlank { null }
         )
 
@@ -395,7 +484,13 @@ class BookingViewModel : ViewModel() {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             try {
                 val api = RetrofitClient.getApiService(context)
-                val res = api.payWithWallet(WalletPayRequest(purpose = "BOOKING", booking = bookingPayload))
+                val res = api.payWithWallet(
+                    WalletPayRequest(
+                        purpose = "BOOKING",
+                        booking = bookingPayload,
+                        couponCode = state.appliedCouponCode
+                    )
+                )
                 if (res.isSuccessful && res.body()?.success == true) {
                     _uiState.update {
                         it.copy(
